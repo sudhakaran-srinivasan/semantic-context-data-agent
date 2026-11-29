@@ -1,11 +1,6 @@
 # Team and workflow
 
-## Communication
 
-- Slack channel for updates and all day-to-day communication.
-- GitHub for code and tracking (Issues + a Projects board).
-- Async-first: short written updates, handoff notes at the end of each person's day. One short weekly sync.
-- One teammate is in Japan time (JST) from Nov 11; another is on US Eastern or Pacific time. Plan any live meeting a few days ahead.
 
 ## Proposed split (pending teammate confirmation; swap freely)
 
