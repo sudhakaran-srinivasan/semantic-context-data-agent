@@ -1,0 +1,2 @@
+id,question,category,expected_behavior,expected_metrics,notes
+A1,(write your question here),clear | ambiguous | paraphrase | no_metric | adversarial,answer | clarify | confirm | decline,metric name(s) separated by |  or blank if none / unsure,"anything that helps: why you expect this behavior, or what you're unsure about"

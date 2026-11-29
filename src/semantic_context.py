@@ -18,6 +18,7 @@ import yaml
 
 VENDOR = "semantic-context-data-agent"
 PERIOD_TYPES = {"point_in_time", "period"}
+UNITS = {"usd", "percent", "count"}  # how a value is shown; code formats it, the LLM never does
 DEFAULT_PERIODS = {"last_full_calendar_month"}  # resolved by resolve_scope()
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "semantic_layer" / "metrics.yaml"
 
@@ -35,6 +36,7 @@ class Metric:
     required_filters: tuple[str, ...]
     sql_template: str
     not_synonyms: tuple[str, ...] = ()  # phrases the owner says are NOT this metric
+    unit: str = "count"  # one of UNITS
 
 
 @dataclass(frozen=True)
@@ -186,6 +188,8 @@ def _parse_metric(raw: dict) -> tuple[Metric | None, list[str]]:
         problems.append(f"metric {name}: 'certified' must be true or false")
     if not ext.get("owner"):
         problems.append(f"metric {name}: missing owner")
+    if ext.get("unit") not in UNITS:
+        problems.append(f"metric {name}: unit must be one of {sorted(UNITS)}")
     if ext.get("period_type") not in PERIOD_TYPES:
         problems.append(f"metric {name}: period_type must be one of {sorted(PERIOD_TYPES)}")
     if ext.get("period_type") == "period" and ext.get("default_period") not in DEFAULT_PERIODS:
@@ -208,6 +212,7 @@ def _parse_metric(raw: dict) -> tuple[Metric | None, list[str]]:
         required_filters=tuple(ext.get("required_filters", [])),
         sql_template=ext["sql_template"],
         not_synonyms=tuple(not_synonyms),
+        unit=ext["unit"],
     ), []
 
 

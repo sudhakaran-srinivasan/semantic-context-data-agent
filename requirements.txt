@@ -1,5 +1,6 @@
-# Minimal starting point. Add the LLM provider SDK once the team picks a provider.
+# Core dependencies. The openai package is used only for the OpenRouter client (evaluation/run_response_eval.py).
 duckdb
+openai
 pandas
 pytest
 python-dotenv

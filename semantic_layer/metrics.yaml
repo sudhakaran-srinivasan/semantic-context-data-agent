@@ -144,6 +144,7 @@ metrics:
         data:
           certified: true
           owner: finance
+          unit: usd
           period_type: point_in_time
           source_tables: [subscriptions, subscription_plan_history, plans]
           required_filters: [exclude_trials, active_on_as_of_date]
@@ -173,6 +174,7 @@ metrics:
         data:
           certified: true
           owner: finance
+          unit: usd
           period_type: point_in_time
           source_tables: [subscriptions, subscription_plan_history, plans, billing_channels]
           required_filters: [exclude_trials, active_on_as_of_date]
@@ -200,6 +202,7 @@ metrics:
         data:
           certified: true
           owner: customer_success
+          unit: percent
           period_type: period
           default_period: last_full_calendar_month
           source_tables: [subscriptions]
@@ -229,6 +232,7 @@ metrics:
         data:
           certified: true
           owner: finance
+          unit: percent
           period_type: period
           default_period: last_full_calendar_month
           source_tables: [subscriptions, subscription_plan_history, plans]
@@ -278,6 +282,7 @@ metrics:
         data:
           certified: true
           owner: customer_success
+          unit: count
           period_type: period
           default_period: last_full_calendar_month
           source_tables: [subscriptions]
@@ -306,6 +311,7 @@ metrics:
         data:
           certified: true
           owner: finance
+          unit: usd
           period_type: point_in_time
           source_tables: [subscriptions, subscription_plan_history, plans]
           required_filters: [exclude_trials, active_on_as_of_date]
