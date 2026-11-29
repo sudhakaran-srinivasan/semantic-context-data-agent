@@ -4,11 +4,11 @@
 
 Most AI data assistants can write a query. Far fewer know what your business *means* by "revenue", which tables are certified, or when to say "I can't answer that reliably." This project grounds an LLM in a small, governed semantic layer (certified metric definitions, filters, join paths, synonyms, and data-trust flags) and measures what that grounding changes.
 
-> Status: early design. Nothing below is a result yet. Numbers will be added only after we run the evaluation.
+> Status: the data generator, semantic layer, retrieval and the answer / clarify / confirm / decline gate are built and tested (`pytest`). SQL generation, the validator, the executor, the response step and the evaluation runs are in progress. Nothing below is an evaluation result yet; numbers will be added only after we run the evaluation.
 
 ## The idea in one paragraph
 
-A user asks a business question in plain English. Before any query is written, the assistant looks up the question in the semantic layer. It then does one of three things: **answers** (showing the query, the metric definition used, and the source), **asks a clarifying question** (for example, when two definitions of "revenue" conflict), or **declines** (when the data is not certified or fresh enough to trust). We compare the same questions with and without the semantic layer on a small sample database that contains deliberate traps.
+A user asks a business question in plain English. Before any query is written, the assistant looks up the question in the semantic layer. It then does one of four things, decided by plain code, not by the LLM: **answers** (showing the metric definition used, the owner and the time scope), **clarifies** (when a word like "churn" matches two certified metrics), **confirms** ("Did you mean...?" when only a fuzzy match was found), or **declines** (no certified definition, an uncertified table, an unsupported request, or no data for the period). We compare the same questions with and without the semantic layer on a small sample database that contains deliberate traps.
 
 ## Why this matters
 
@@ -20,16 +20,19 @@ Recent industry and research work points the same way: agent accuracy depends he
 question
    |
    v
-[1] ground      look up metrics, filters, joins, trust flags in the semantic layer
+[1] ground      exact synonyms first, BM25 as a fallback (src/retrieval.py)
    |
    v
-[2] generate    LLM drafts the query using only grounded context
+[2] decide      answer / clarify / confirm / decline, plain code (src/gate.py)
    |
    v
-[3] validate    read-only database, statement guard, trust checks
+[3] generate    LLM drafts SQL from the one certified template      (in progress)
    |
    v
-[4] respond     answer + sources  |  clarifying question  |  decline
+[4] validate    parse with sqlglot, read-only DuckDB, certified tables only  (in progress)
+   |
+   v
+[5] respond     LLM phrases the result from supplied facts; cites owner and scope  (in progress)
 ```
 
 ## Repository structure
@@ -50,7 +53,8 @@ question
 2. `python -m venv .venv && source .venv/bin/activate`
 3. `pip install -r requirements.txt`
 4. Copy `.env.example` to `.env` and add your own provider values. Credentials are never committed.
-5. Build the sample database: see `data/README.md`.
+5. Build the sample database: `python data/generate_data.py` (see `data/README.md`).
+6. Run the tests: `python -m pytest`.
 
 ## Model and services
 

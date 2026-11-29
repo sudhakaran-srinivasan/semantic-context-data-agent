@@ -6,17 +6,17 @@
 - [ ] Confirm model/provider and budget; document in README
 
 ## Data (data/)
-- [ ] Write seeded script that builds the sample DuckDB database
-- [ ] Add deliberate traps: cancelled orders, a staging table, two conflicting definitions of the same metric
-- [ ] Document the schema and each trap
+- [x] Write seeded script that builds the sample DuckDB database
+- [x] Add deliberate traps: trial subscribers, a staging table, two metrics that both match 'churn'
+- [x] Document the schema and each trap
 
 ## Semantic layer (semantic_layer/)
-- [ ] Define certified metrics (name, description, expression, filters, source table, synonyms)
-- [ ] Add trust flags per table (certified, staging, freshness)
-- [ ] Add one deliberate metric conflict with sources shown
+- [x] Define certified metrics (name, description, expression, filters, source table, synonyms)
+- [x] Add trust flags per table (certified, staging, freshness)
+- [x] Add one deliberate metric conflict with sources shown
 
 ## Pipeline (src/, prompts/)
-- [ ] Grounding step: match question to metrics/tables
+- [x] Grounding step: match question to metrics/tables
 - [ ] Generation prompt v1 with structured output (answer / clarify / decline)
 - [ ] Validation: read-only connection, statement guard, trust checks
 - [ ] Response formatting: show query, definition used, and source

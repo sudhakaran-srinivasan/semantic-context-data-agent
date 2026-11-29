@@ -1,0 +1,320 @@
+# Semantic layer for the fictional consumer-AI subscription company.
+#
+# Shape follows the Apache Ossie core spec (draft 0.3.0.dev0): datasets, fields,
+# relationships, metrics, ai_context. We call it "Ossie-shaped", not "Ossie-compliant":
+# we have not validated it against Ossie's own tooling.
+#
+# Trust and behaviour data (certified, owner, period rules, source tables, certified SQL) is
+# NOT part of Ossie's core, so it lives in `nonportable_extensions`, as the spec allows.
+# Other tools can ignore it; our assistant reads it.
+version: 0.3.0.dev0
+name: consumer_ai_subscriptions
+description: >
+  Certified metric definitions for a fictional consumer AI subscription business
+  (free, Plus and Pro plans). All data is synthetic.
+
+# "Today" and how fresh the data is are NOT stored here. They are read at question time from
+# the data_freshness table, so the file cannot drift out of date.
+
+datasets:
+  - name: customers
+    source: customers
+    primary_key: [customer_id]
+    description: One row per person who signed up (free or paid).
+    fields:
+      - {name: customer_id, datatype: Integer, expression: {sql: customer_id}}
+      - {name: signup_date, datatype: Date, dimension: {is_time: true}, expression: {sql: signup_date}}
+      - {name: country, datatype: String, expression: {sql: country}}
+      - {name: acquisition_channel, datatype: String, expression: {sql: acquisition_channel}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data: {certified: true, owner: data_platform}
+
+  - name: plans
+    source: plans
+    primary_key: [plan_id]
+    description: The plans that can be bought and their list price per month.
+    fields:
+      - {name: plan_id, datatype: Integer, expression: {sql: plan_id}}
+      - {name: plan_name, datatype: String, expression: {sql: plan_name}}
+      - {name: monthly_price_usd, datatype: Decimal, expression: {sql: monthly_price_usd}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data: {certified: true, owner: finance}
+
+  - name: billing_channels
+    source: billing_channels
+    primary_key: [channel]
+    description: Fee rate taken by each payment channel (web processor or app store).
+    fields:
+      - {name: channel, datatype: String, expression: {sql: channel}}
+      - {name: fee_rate, datatype: Decimal, expression: {sql: fee_rate}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data: {certified: true, owner: finance}
+
+  - name: subscriptions
+    source: subscriptions
+    primary_key: [subscription_id]
+    description: One row per subscription (a customer's paid relationship over time).
+    ai_context:
+      instructions: >
+        Paying begins at COALESCE(trial_end_date, start_date). A NULL end_date means
+        not cancelled as of today. It does NOT mean paying, because a customer in a free
+        trial also has a NULL end_date.
+    fields:
+      - {name: subscription_id, datatype: Integer, expression: {sql: subscription_id}}
+      - {name: customer_id, datatype: Integer, expression: {sql: customer_id}}
+      - {name: start_date, datatype: Date, dimension: {is_time: true}, expression: {sql: start_date}}
+      - {name: trial_end_date, datatype: Date, dimension: {is_time: true}, expression: {sql: trial_end_date}}
+      - {name: end_date, datatype: Date, dimension: {is_time: true}, expression: {sql: end_date}}
+      - {name: billing_channel, datatype: String, expression: {sql: billing_channel}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data: {certified: true, owner: finance}
+
+  - name: subscription_plan_history
+    source: subscription_plan_history
+    primary_key: [subscription_id, effective_start]
+    description: Timeline of which plan each subscription was on (one row per plan period).
+    ai_context:
+      instructions: >
+        A NULL effective_end means the period is still open (not cancelled as of today).
+    fields:
+      - {name: subscription_id, datatype: Integer, expression: {sql: subscription_id}}
+      - {name: plan_id, datatype: Integer, expression: {sql: plan_id}}
+      - {name: effective_start, datatype: Date, dimension: {is_time: true}, expression: {sql: effective_start}}
+      - {name: effective_end, datatype: Date, dimension: {is_time: true}, expression: {sql: effective_end}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data: {certified: true, owner: finance}
+
+  - name: usage_events
+    source: usage_events
+    description: One row per customer per active day, with the number of prompts sent.
+    fields:
+      - {name: customer_id, datatype: Integer, expression: {sql: customer_id}}
+      - {name: usage_date, datatype: Date, dimension: {is_time: true}, expression: {sql: usage_date}}
+      - {name: prompts_sent, datatype: Integer, expression: {sql: prompts_sent}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data: {certified: true, owner: product_analytics}
+
+  - name: subscriptions_staging
+    source: subscriptions_staging
+    description: Raw landing copy of subscriptions. Not reviewed.
+    fields:
+      - {name: subscription_id, datatype: Integer, expression: {sql: subscription_id}}
+      - {name: customer_id, datatype: Integer, expression: {sql: customer_id}}
+      - {name: plan_id, datatype: Integer, expression: {sql: plan_id}}
+      - {name: start_date, datatype: Date, expression: {sql: start_date}}
+      - {name: trial_end_date, datatype: Date, expression: {sql: trial_end_date}}
+      - {name: end_date, datatype: Date, expression: {sql: end_date}}
+      - {name: billing_channel, datatype: String, expression: {sql: billing_channel}}
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: false
+          owner: data_platform
+          reason: Contains duplicate rows and internal test accounts. Never use for metrics.
+
+relationships:
+  - {name: subscriptions_to_customers, from: subscriptions, to: customers, from_columns: [customer_id], to_columns: [customer_id]}
+  - {name: plan_history_to_subscriptions, from: subscription_plan_history, to: subscriptions, from_columns: [subscription_id], to_columns: [subscription_id]}
+  - {name: plan_history_to_plans, from: subscription_plan_history, to: plans, from_columns: [plan_id], to_columns: [plan_id]}
+  - {name: subscriptions_to_billing_channels, from: subscriptions, to: billing_channels, from_columns: [billing_channel], to_columns: [channel]}
+  - {name: usage_to_customers, from: usage_events, to: customers, from_columns: [customer_id], to_columns: [customer_id]}
+
+# NOTE on `expression.sql` below: Ossie's core expression is an aggregate over fields. Our
+# metrics also need "as of a date" or "over a period" logic, which the core spec does not
+# define. So the core expression is a simplified summary, and the exact certified
+# computation is `sql_template` in the extension.
+metrics:
+  - name: gross_mrr
+    description: >
+      Monthly recurring revenue at list price from subscribers who are paying on the
+      as-of date. Excludes trials. Does not subtract payment or app-store fees.
+    datatype: Decimal
+    expression: {sql: "SUM(plans.monthly_price_usd)"}
+    ai_context:
+      synonyms: [MRR, monthly recurring revenue, recurring revenue, gross MRR, subscription revenue]
+      instructions: Use this when the user says MRR without qualification.
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: true
+          owner: finance
+          period_type: point_in_time
+          source_tables: [subscriptions, subscription_plan_history, plans]
+          required_filters: [exclude_trials, active_on_as_of_date]
+          sql_template: |
+            SELECT SUM(p.monthly_price_usd) AS value
+            FROM subscriptions s
+            JOIN subscription_plan_history h ON h.subscription_id = s.subscription_id
+            JOIN plans p ON p.plan_id = h.plan_id
+            WHERE COALESCE(s.trial_end_date, s.start_date) <= $as_of
+              AND (s.end_date IS NULL OR s.end_date > $as_of)
+              AND h.effective_start <= $as_of
+              AND (h.effective_end IS NULL OR h.effective_end > $as_of)
+
+  - name: mrr_after_fees
+    description: >
+      Monthly recurring revenue after payment-channel fees (web processor or app store
+      cut). Same population as gross_mrr.
+    datatype: Decimal
+    expression: {sql: "SUM(plans.monthly_price_usd * (1 - billing_channels.fee_rate))"}
+    ai_context:
+      synonyms: [MRR after fees, net of fees, MRR net of fees, take-home MRR]
+      instructions: >
+        Only use when the user asks for revenue after or net of fees. Do not call this
+        "net MRR": in the industry that phrase often means net new MRR.
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: true
+          owner: finance
+          period_type: point_in_time
+          source_tables: [subscriptions, subscription_plan_history, plans, billing_channels]
+          required_filters: [exclude_trials, active_on_as_of_date]
+          sql_template: |
+            SELECT SUM(p.monthly_price_usd * (1 - b.fee_rate)) AS value
+            FROM subscriptions s
+            JOIN subscription_plan_history h ON h.subscription_id = s.subscription_id
+            JOIN plans p ON p.plan_id = h.plan_id
+            JOIN billing_channels b ON b.channel = s.billing_channel
+            WHERE COALESCE(s.trial_end_date, s.start_date) <= $as_of
+              AND (s.end_date IS NULL OR s.end_date > $as_of)
+              AND h.effective_start <= $as_of
+              AND (h.effective_end IS NULL OR h.effective_end > $as_of)
+
+  - name: subscriber_churn_rate
+    description: >
+      Share of subscribers who were paying at the start of the period and cancelled
+      during it. A count-based rate: every subscriber counts the same, whatever they pay.
+    datatype: Decimal
+    expression: {sql: "COUNT(cancelled subscriptions) / COUNT(subscriptions paying at period start)"}
+    ai_context:
+      synonyms: [churn, churn rate, subscriber churn, customer churn, cancellation rate, attrition]
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: true
+          owner: customer_success
+          period_type: period
+          default_period: last_full_calendar_month
+          source_tables: [subscriptions]
+          required_filters: [exclude_trials, paying_at_period_start]
+          sql_template: |
+            WITH paying_at_start AS (
+              SELECT s.subscription_id, s.end_date
+              FROM subscriptions s
+              WHERE COALESCE(s.trial_end_date, s.start_date) <= $period_start
+                AND (s.end_date IS NULL OR s.end_date >= $period_start)
+            )
+            SELECT COUNT(*) FILTER (WHERE end_date BETWEEN $period_start AND $period_end) * 1.0
+                   / NULLIF(COUNT(*), 0) AS value
+            FROM paying_at_start
+
+  - name: revenue_churn_rate
+    description: >
+      Gross revenue churn: MRR lost to cancellations and downgrades during the period,
+      divided by MRR at the start of the period. Upgrades are not subtracted (that would
+      be net revenue churn, which is not defined here).
+    datatype: Decimal
+    expression: {sql: "(MRR lost to cancellations + MRR lost to downgrades) / MRR at period start"}
+    ai_context:
+      synonyms: [churn, churn rate, revenue churn, MRR churn, dollar churn, revenue attrition]
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: true
+          owner: finance
+          period_type: period
+          default_period: last_full_calendar_month
+          source_tables: [subscriptions, subscription_plan_history, plans]
+          required_filters: [exclude_trials, paying_at_period_start]
+          sql_template: |
+            WITH start_state AS (
+              SELECT s.subscription_id, s.end_date, p.monthly_price_usd AS start_price
+              FROM subscriptions s
+              JOIN subscription_plan_history h ON h.subscription_id = s.subscription_id
+              JOIN plans p ON p.plan_id = h.plan_id
+              WHERE COALESCE(s.trial_end_date, s.start_date) <= $period_start
+                AND (s.end_date IS NULL OR s.end_date >= $period_start)
+                AND h.effective_start <= $period_start
+                AND (h.effective_end IS NULL OR h.effective_end > $period_start)
+            ),
+            end_state AS (
+              SELECT h.subscription_id, p.monthly_price_usd AS end_price
+              FROM subscription_plan_history h
+              JOIN plans p ON p.plan_id = h.plan_id
+              WHERE h.effective_start <= $period_end
+                AND (h.effective_end IS NULL OR h.effective_end > $period_end)
+            )
+            SELECT (
+                COALESCE(SUM(start_price) FILTER (
+                    WHERE end_date BETWEEN $period_start AND $period_end), 0)
+              + COALESCE(SUM(start_price - end_price) FILTER (
+                    WHERE (end_date IS NULL OR end_date > $period_end)
+                      AND end_price < start_price), 0)
+            ) / NULLIF(SUM(start_price), 0) AS value
+            FROM start_state LEFT JOIN end_state USING (subscription_id)
+
+  - name: cancelled_subscribers
+    description: >
+      Number of subscribers who were paying at the start of the period and cancelled during
+      it. A whole-number count, not a rate. Same population as the numerator of
+      subscriber_churn_rate. People who leave during a free trial never paid, so they do
+      not count.
+    datatype: Integer
+    expression: {sql: "COUNT(cancelled subscriptions that were paying at period start)"}
+    ai_context:
+      synonyms: [cancellations, number of cancellations, count of cancellations, cancelled subscribers, how many cancelled, people who left]
+      instructions: >
+        Use when the user asks HOW MANY subscribers cancelled. If they ask for a percentage
+        or rate, use subscriber_churn_rate instead.
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: true
+          owner: customer_success
+          period_type: period
+          default_period: last_full_calendar_month
+          source_tables: [subscriptions]
+          required_filters: [exclude_trials, paying_at_period_start]
+          sql_template: |
+            SELECT COUNT(*) AS value
+            FROM subscriptions s
+            WHERE COALESCE(s.trial_end_date, s.start_date) <= $period_start
+              AND s.end_date BETWEEN $period_start AND $period_end
+
+
+  - name: arr
+    description: >
+      Annual recurring revenue: gross MRR multiplied by 12, as of one date. A snapshot of
+      the yearly pace if nothing changes. It is NOT revenue billed over the past 12 months.
+    datatype: Decimal
+    expression: {sql: "12 * SUM(plans.monthly_price_usd)"}
+    ai_context:
+      synonyms: [ARR, annual recurring revenue, annualized recurring revenue, annual run rate]
+      not_synonyms: [annual revenue, yearly revenue, billed revenue, revenue last 12 months]
+      instructions: >
+        "Annual revenue" is a different number (money actually billed over 12 months) and
+        has no certified definition. Do not answer it with ARR.
+    nonportable_extensions:
+      - vendor_name: semantic-context-data-agent
+        data:
+          certified: true
+          owner: finance
+          period_type: point_in_time
+          source_tables: [subscriptions, subscription_plan_history, plans]
+          required_filters: [exclude_trials, active_on_as_of_date]
+          sql_template: |
+            SELECT 12 * SUM(p.monthly_price_usd) AS value
+            FROM subscriptions s
+            JOIN subscription_plan_history h ON h.subscription_id = s.subscription_id
+            JOIN plans p ON p.plan_id = h.plan_id
+            WHERE COALESCE(s.trial_end_date, s.start_date) <= $as_of
+              AND (s.end_date IS NULL OR s.end_date > $as_of)
+              AND h.effective_start <= $as_of
+              AND (h.effective_end IS NULL OR h.effective_end > $as_of)

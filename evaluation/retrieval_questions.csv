@@ -1,0 +1,14 @@
+id,question,category,expected_behavior,expected_metrics,notes
+R1,What's our MRR?,exact_synonym,answer,gross_mrr,
+R2,What's our monthly recurring revenue?,listed_synonym,answer,gross_mrr,
+R3,How many cancellations last month?,listed_synonym,answer,cancelled_subscribers,"a count, not a rate"
+R4,How many people left last month?,paraphrase_no_shared_words,confirm,cancelled_subscribers,known BM25 miss: no shared words with the metric; found by BM25 only: ask 'Did you mean X?'
+R5,What share of subscribers did we lose in October?,paraphrase,confirm,subscriber_churn_rate,near-miss: subscriber_retention_rate; found by BM25 only: ask 'Did you mean X?'
+R6,What percent of our revenue walked out the door in October?,paraphrase_hardest,confirm,revenue_churn_rate,found by BM25 only: ask 'Did you mean X?'
+R7,What was our churn?,ambiguous,clarify,subscriber_churn_rate|revenue_churn_rate,both churns match; ask which
+R8,What's the revenue after app store fees?,related_wording,confirm,mrr_after_fees,near-miss: app_store_fees_paid; found by BM25 only: ask 'Did you mean X?'
+R9,Show MRR from the staging table,untrusted_source,decline,,staging table is uncertified
+R10,What's our NPS?,no_metric,decline,,no certified definition
+R11,What's our ARR?,exact_synonym,answer,arr,not gross_mrr
+R12,What's our annual revenue?,look_alike_no_definition,decline,,owner exclusion (not_synonyms on arr) removes the BM25 suggestion; no certified definition
+R13,How did churn this quarter compare with last quarter?,known_limitation,limitation,,"period comparison not supported yet; say so, do not guess"
