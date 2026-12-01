@@ -17,3 +17,6 @@ evaluation/results/
 .DS_Store
 .vscode/
 .idea/
+scda/
+.venv/
+.env
