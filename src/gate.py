@@ -26,7 +26,8 @@ MONTHS = {name.lower(): number for number, name in enumerate(calendar.month_name
 _MONTH_PATTERN = re.compile(rf"\b({'|'.join(MONTHS)})\b(?:\s+(\d{{4}}))?", re.IGNORECASE)
 _UNSUPPORTED = re.compile(
     r"\b(compare[ds]?|comparison|versus|vs|quarters?|q[1-4]|yoy|year over year)\b", re.IGNORECASE)
-
+_RATIO = re.compile(
+    r"\b(per|ratio|divided by|for every|dollars? of)\b|\$\d+\s+of", re.IGNORECASE)
 
 @dataclass(frozen=True)
 class Decision:
@@ -71,7 +72,10 @@ def decide(
     if _UNSUPPORTED.search(question):
         return Decision("decline", "unsupported",
                         message="Comparing periods and quarterly questions are not supported yet.")
-
+    if _RATIO.search(question):
+        return Decision("decline", "unsupported",
+                        message="Ratios and per-unit questions are not supported yet.")
+    
     table = _uncertified_mentioned(question, layer)
     if table:
         reason = next(d.reason for d in layer.datasets if d.name == table)
