@@ -95,9 +95,57 @@ def test_judge_row_uses_temperature_zero_and_returns_scores():
 def test_the_judge_call_caps_the_reply_length_so_it_never_reserves_a_huge_budget():
     client = FakeClient(json.dumps(GOOD))
     judge_row(ROW, client, "judge-model", "v1")
-    assert client.seen["max_tokens"] is not None and client.seen["max_tokens"] <= 500
+    assert client.seen["max_tokens"] is not None and client.seen["max_tokens"] <= 1000
 
 
 def test_judge_row_records_a_bad_reply_instead_of_crashing():
     out = judge_row(ROW, FakeClient("not json"), "judge-model", "v1")
     assert out["scores"] is None and "not json" in out["raw"] and out["error"]
+
+
+# --- a judge that ignores "return only JSON" still has to be scored -----------------------------------
+
+PROSE = """problems:
+- The reply does not name the owner.
+
+faithful: 3
+The value is stated exactly.
+
+follows_decision: 2
+Misses the owner.
+
+clarity: 4
+Plain language.
+
+concision: 4
+Direct.
+
+justification: Correct value, owner missing."""
+
+BULLETS = """**Scoring:**
+
+- **faithful (3)**: All claims match.
+- **follows_decision (3)**: Value, owner and note present.
+- **clarity (2)**: Internal terms.
+- **concision (2)**: Repeats the scope.
+
+```json
+{ "problems": ["x"], "faithful": 3, "justification": "cut off mid sen"""
+
+
+def test_prose_scores_are_read_when_there_is_no_json():
+    scores = parse_scores(PROSE)
+    assert (scores["faithful"], scores["follows_decision"], scores["clarity"], scores["concision"]) == (3, 2, 4, 4)
+    assert "owner missing" in scores["justification"]
+
+
+def test_bulleted_scores_are_read_even_when_the_json_is_cut_off():
+    scores = parse_scores(BULLETS)
+    assert (scores["faithful"], scores["follows_decision"], scores["clarity"], scores["concision"]) == (3, 3, 2, 2)
+
+
+def test_prose_fallback_still_rejects_out_of_range_and_missing_scores():
+    with pytest.raises(ValueError):
+        parse_scores(PROSE.replace("faithful: 3", "faithful: 5"))
+    with pytest.raises(ValueError):
+        parse_scores(PROSE.replace("concision: 4", "concision is fine"))

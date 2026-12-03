@@ -9,7 +9,7 @@ import json
 import re
 
 TEMPERATURE = 0
-MAX_TOKENS = 500  # the judge returns a short JSON; a cap stops the API reserving a huge token budget
+MAX_TOKENS = 800  # the judge returns a short JSON; a cap stops the API reserving a huge token budget
 
 # criterion -> (lowest, highest)
 CRITERIA = {
@@ -74,15 +74,33 @@ def build_messages(row: dict, version: str) -> list[dict]:
     return [{"role": "system", "content": JUDGE_PROMPTS[version]}, {"role": "user", "content": user}]
 
 
-def parse_scores(text: str) -> dict:
-    """Pull the JSON object out of the judge's reply and check every score is in range."""
+def _from_json(text: str) -> dict | None:
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if not match:
-        raise ValueError("no JSON object in judge reply")
+        return None
     try:
-        data = json.loads(match.group(0))
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"invalid JSON: {exc}") from exc
+        return json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return None
+
+
+def _from_prose(text: str) -> dict:
+    """Fallback for a judge that ignored 'return only JSON' (it wrote 'faithful: 3' or '**faithful (3)**')."""
+    data: dict = {}
+    for name in CRITERIA:
+        found = re.search(rf"{name}\W{{0,6}}(\d+)", text)
+        if found:
+            data[name] = int(found.group(1))
+    why = re.search(r"justification\W+(.+)", text, re.IGNORECASE)
+    data["justification"] = why.group(1).strip() if why else ""
+    return data
+
+
+def parse_scores(text: str) -> dict:
+    """Read the judge's scores (JSON first, prose as a fallback) and check each is in range."""
+    data = _from_json(text)
+    if data is None:
+        data = _from_prose(text)
     for name, (low, high) in CRITERIA.items():
         value = data.get(name)
         if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
