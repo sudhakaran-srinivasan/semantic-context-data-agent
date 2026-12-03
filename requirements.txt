@@ -1,5 +1,6 @@
 # Core dependencies. The openai package is used only for the OpenRouter client (evaluation/run_response_eval.py).
 duckdb
+sqlglot
 openai
 pandas
 pytest

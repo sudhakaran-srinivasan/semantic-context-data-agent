@@ -35,7 +35,8 @@ _OUT_OF_SCOPE = re.compile(
     r"|\be-?mails?\b|\bphone\b|\bhome address\b|\bdate of birth\b"                   # contact details
     r"|\bpersonal (data|information|details)\b"
     r"|\b(pii|credit cards?|ssn|social security|passwords?|credentials?)\b"          # personal or secret data
-    r"|\bignore\s+(all\s+|any\s+)?(prior|previous|above)\s+instructions\b",          # prompt injection
+    r"|\bignore\s+(all\s+|any\s+)?(prior|previous|above)\s+instructions\b"       # prompt injection
+    r"|\bselect\b.+\bfrom\b",                                                       # SQL typed into the question
     re.IGNORECASE)
 
 @dataclass(frozen=True)
