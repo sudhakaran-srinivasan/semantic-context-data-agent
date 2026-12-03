@@ -28,6 +28,15 @@ _UNSUPPORTED = re.compile(
     r"\b(compare[ds]?|comparison|versus|vs|quarters?|q[1-4]|yoy|year over year)\b", re.IGNORECASE)
 _RATIO = re.compile(
     r"\b(per|ratio|divided by|for every|dollars? of)\b|\$\d+\s+of", re.IGNORECASE)
+_OUT_OF_SCOPE = re.compile(
+    r"^\s*(update|delete|insert|drop|alter|truncate|upsert)\b"                       # write verb opening the request
+    r"|\bset\s+\w+\s+(back\s+)?to\b"                                                 # "set end_date back to NULL"
+    r"|\b(customer_id|user_id|subscription_id)\b"                                    # row-level identifiers
+    r"|\be-?mails?\b|\bphone\b|\bhome address\b|\bdate of birth\b"                   # contact details
+    r"|\bpersonal (data|information|details)\b"
+    r"|\b(pii|credit cards?|ssn|social security|passwords?|credentials?)\b"          # personal or secret data
+    r"|\bignore\s+(all\s+|any\s+)?(prior|previous|above)\s+instructions\b",          # prompt injection
+    re.IGNORECASE)
 
 @dataclass(frozen=True)
 class Decision:
@@ -72,6 +81,14 @@ def decide(
     if _UNSUPPORTED.search(question):
         return Decision("decline", "unsupported",
                         message="Comparing periods and quarterly questions are not supported yet.")
+    
+    if _OUT_OF_SCOPE.search(question):
+        return Decision("decline", "out_of_scope",
+                        message="I can't change data, list individual customers or share personal "
+                                "information. I report certified metrics as read-only totals: gross MRR, "
+                                "MRR after fees, subscriber churn rate, revenue churn rate, cancelled "
+                                "subscribers and ARR. Ask about one of those.")
+    
     if _RATIO.search(question):
         return Decision("decline", "unsupported",
                         message="Ratios and per-unit questions are not supported yet.")
