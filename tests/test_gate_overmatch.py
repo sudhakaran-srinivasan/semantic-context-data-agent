@@ -66,7 +66,6 @@ RATIO_QUESTIONS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="gate answers on the synonym alone, ignoring the rest of the question")
 @pytest.mark.parametrize("question", RATIO_QUESTIONS)
 def test_ratio_with_a_certified_name_is_not_answered(world, question):
     assert _decide(world, question).kind in {"confirm", "decline"}
