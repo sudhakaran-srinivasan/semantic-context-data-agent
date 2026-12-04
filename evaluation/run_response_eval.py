@@ -15,6 +15,9 @@ import os
 import sys
 from pathlib import Path
 
+from pipeline import ask
+from semantic_context import connect_readonly
+
 import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,26 +48,26 @@ CASES = [  # (id, question): the decision for each comes from the real gate
 def run(client, model: str, db_path: Path) -> list[dict]:
     layer = sc.load_semantic_layer()
     index = BM25Index([*layer.metrics, *make_distractors()])
-    con = duckdb.connect(str(db_path), read_only=True)
-    freshness = sc.load_freshness(con)
     rows: list[dict] = []
-    for case_id, question in CASES:
-        decision = decide(question, layer, index, freshness)
-        value = None
-        if decision.kind == "answer":
-            value = sc.compute_metric(con, decision.metrics[0], decision.scope.params)
-        for variant in PROMPTS:
-            rows.append({
-                "id": case_id,
-                "question": question,
-                "variant": variant,
-                "decision_kind": decision.kind,
-                "decision_reason": decision.reason,
-                "value_text": format_value(decision.metrics[0].unit, value) if decision.kind == "answer" else "",
-                "facts": build_facts(question, decision, value),
-                "output": write_response(question, decision, value, client, model, variant),
-            })
-    con.close()
+    with connect_readonly(db_path) as con:
+        freshness = sc.load_freshness(con)
+        for case_id, question in CASES:
+            for variant in PROMPTS:
+                res = ask(
+                    question,
+                    layer=layer, index=index, con=con, freshness=freshness,
+                    client=client, model=model, variant=variant,
+                )
+                rows.append({
+                    "id": case_id,
+                    "question": question,
+                    "variant": variant,
+                    "decision_kind": res.decision.kind,
+                    "decision_reason": res.decision.reason,
+                    "value_text": res.formatted_value,
+                    "facts": res.facts,
+                    "output": res.reply,
+                })
     return rows
 
 

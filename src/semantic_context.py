@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from validator import validate_sql
 
 import duckdb
 import yaml
@@ -245,7 +246,25 @@ def load_semantic_layer(path: Path = DEFAULT_PATH) -> SemanticLayer:
     return SemanticLayer(tuple(metrics), tuple(datasets))
 
 
-def compute_metric(con: duckdb.DuckDBPyConnection, metric: Metric, params: dict[str, date]) -> float | None:
-    """Run the metric's certified SQL. Returns None when there is nothing to compute."""
+def connect_readonly(db_path: Path) -> duckdb.DuckDBPyConnection:
+    """Open DuckDB in strict read-only mode with external file access disabled."""
+    return duckdb.connect(
+        str(db_path),
+        read_only=True,
+        config={"enable_external_access": False},
+    )
+
+
+def compute_metric(
+    con: duckdb.DuckDBPyConnection,
+    metric: Metric,
+    params: dict[str, date],
+    allowed_tables: frozenset[str] | None = None,
+) -> float | None:
+    """Validate and run the metric's certified SQL. Returns None when there is nothing to compute."""
+    tables = allowed_tables if allowed_tables is not None else frozenset(metric.source_tables)
+    verdict = validate_sql(metric.sql_template, tables)
+    if not verdict.ok:
+        raise ValueError(f"SQL validation failed for {metric.name}: {verdict.reason}")
     row = con.execute(metric.sql_template, params).fetchone()
     return None if row is None or row[0] is None else float(row[0])
