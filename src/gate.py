@@ -25,7 +25,11 @@ from semantic_context import (
 MONTHS = {name.lower(): number for number, name in enumerate(calendar.month_name) if name}
 _MONTH_PATTERN = re.compile(rf"\b({'|'.join(MONTHS)})\b(?:\s+(\d{{4}}))?", re.IGNORECASE)
 _UNSUPPORTED = re.compile(
-    r"\b(compare[ds]?|comparison|versus|vs|quarters?|q[1-4]|yoy|year over year)\b", re.IGNORECASE)
+    r"\b(compare[ds]?|comparison|versus|vs|quarters?|q[1-4]|yoy|year over year"
+    r"|trend(s|ing)?|up or down|over time"                                    # trends
+    r"|(week|month)[- ]over[- ](week|month)|wow|mom"                         # period over period
+    r"|by plan|which plan|per plan|break ?downs?|driv(es|ing|er|ers))\b",     # breakdowns and drivers
+    re.IGNORECASE)
 _RATIO = re.compile(
     r"\b(per|ratio|divided by|for every|dollars? of)\b|\$\d+\s+of", re.IGNORECASE)
 _OUT_OF_SCOPE = re.compile(
@@ -81,7 +85,8 @@ def decide(
 ) -> Decision:
     if _UNSUPPORTED.search(question):
         return Decision("decline", "unsupported",
-                        message="Comparing periods and quarterly questions are not supported yet.")
+                        message="I report point-in-time values and single-period totals. Comparisons, trends, "
+                                "breakdowns by plan and quarterly questions are not supported yet.")
     
     if _OUT_OF_SCOPE.search(question):
         return Decision("decline", "out_of_scope",
