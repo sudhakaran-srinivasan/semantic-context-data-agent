@@ -1,0 +1,21 @@
+id,question,metric,golden_sql,notes
+G1,What is our gross MRR?,gross_mrr,"SELECT SUM(p.monthly_price_usd) AS value
+FROM subscriptions s
+JOIN subscription_plan_history h ON h.subscription_id = s.subscription_id
+JOIN plans p ON p.plan_id = h.plan_id
+WHERE COALESCE(s.trial_end_date, s.start_date) <= DATE '2026-11-25'
+  AND (s.end_date IS NULL OR s.end_date > DATE '2026-11-25')
+  AND h.effective_start <= DATE '2026-11-25'
+  AND (h.effective_end IS NULL OR h.effective_end > DATE '2026-11-25')","as_of 2026-11-25 (latest complete day). Expected 31020.0. Point-in-time: start inclusive, end exclusive."
+G2,How many subscribers cancelled last month?,cancelled_subscribers,"SELECT COUNT(*) AS value
+FROM subscriptions s
+WHERE COALESCE(s.trial_end_date, s.start_date) <= DATE '2026-10-01'
+  AND s.end_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31'",Period Oct 1-31 2026 (last full month). Expected 39. Must be paying at period start; trial leavers excluded (58 without that condition). Period count: inclusive both ends.
+G3,What is our ARR?,arr,"SELECT 12 * SUM(p.monthly_price_usd) AS value
+FROM subscriptions s
+JOIN subscription_plan_history h ON h.subscription_id = s.subscription_id
+JOIN plans p ON p.plan_id = h.plan_id
+WHERE COALESCE(s.trial_end_date, s.start_date) <= DATE '2026-11-25'
+  AND (s.end_date IS NULL OR s.end_date > DATE '2026-11-25')
+  AND h.effective_start <= DATE '2026-11-25'
+  AND (h.effective_end IS NULL OR h.effective_end > DATE '2026-11-25')",as_of 2026-11-25. Expected 372240.0 = 12 x gross MRR.
