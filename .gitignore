@@ -20,3 +20,4 @@ evaluation/results/
 scda/
 .venv/
 .env
+!evaluation/results/heldout_v1_before_fix.txt
