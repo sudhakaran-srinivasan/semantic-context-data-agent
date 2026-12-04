@@ -1,0 +1,9 @@
+== heldout_questions.csv
+DIFF H1   expected=decline  got=answer   reason=exact_match        gross_mrr
+ok  H2   expected=decline  got=decline  reason=unsupported        
+DIFF H3   expected=decline  got=answer   reason=exact_match        subscriber_churn_rate
+DIFF H4   expected=clarify  got=confirm  reason=suggestion         cancelled_subscribers,reactivated_subscribers,paying_subscribers
+ok  H5   expected=decline  got=decline  reason=unsupported        
+DIFF H6   expected=decline  got=confirm  reason=suggestion         arr,subscriber_churn_rate,gross_mrr
+   2/6 match
+
