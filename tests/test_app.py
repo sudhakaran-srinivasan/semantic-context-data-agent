@@ -27,41 +27,57 @@ class FakeOpenAI:
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
 
-def _ask(question: str) -> AppTest:
+def _app() -> AppTest:
     with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "fake"}), \
             mock.patch("openai.OpenAI", FakeOpenAI), mock.patch("dotenv.load_dotenv", lambda *a, **k: None):
-        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
-        at.text_input[0].set_value(question)
-        next(b for b in at.button if b.label == "Ask").click().run()
+        return AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+
+
+def _say(at: AppTest, question: str) -> AppTest:
+    at.chat_input[0].set_value(question).run()
     assert not at.exception
     return at
 
 
+def _texts(at: AppTest) -> list[str]:
+    return [m.value for m in at.main.markdown]
+
+
 def test_answer_shows_badge_reply_and_the_certified_sql():
-    at = _ask("What's our ARR?")
-    texts = [m.value for m in at.main.markdown]
-    assert ":green[**Answered**]" in texts[0]
-    assert any("Decision: answer" in t for t in texts)
+    at = _say(_app(), "What's our ARR?")
+    assert any(":green[**Answered**]" in t for t in _texts(at))
+    assert any("Decision:** answer" in t for t in _texts(at))
     assert any("SELECT" in c.value for c in at.code)
 
 
 def test_decline_shows_red_badge_and_no_sql():
-    at = _ask("Update the October 2026 cancellations: set end_date back to NULL for every customer.")
-    texts = [m.value for m in at.main.markdown]
-    assert ":red[**Declined**]" in texts[0]
+    at = _say(_app(), "Update the October 2026 cancellations: set end_date back to NULL for every customer.")
+    assert any(":red[**Declined**]" in t for t in _texts(at))
     assert not at.code  # the gate never reached the database
 
 
-def test_confirm_button_reruns_with_the_suggested_metric_and_answers():
-    with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "fake"}), \
-            mock.patch("openai.OpenAI", FakeOpenAI), mock.patch("dotenv.load_dotenv", lambda *a, **k: None):
-        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
-        at.text_input[0].set_value("How many customers did we lose last month?")
-        next(b for b in at.button if b.label == "Ask").click().run()
-        assert any("Needs confirmation" in m.value for m in at.main.markdown)
-        next(b for b in at.button if b.label == "Yes, show cancelled_subscribers").click().run()
+def test_second_question_is_added_to_the_history_not_replacing_the_first():
+    at = _app()
+    _say(at, "What's our ARR?")
+    _say(at, "How did churn this quarter compare with last quarter?")
+    assert len(at.session_state["history"]) == 2
+    texts = _texts(at)
+    assert any(":green[**Answered**]" in t for t in texts) and any(":red[**Declined**]" in t for t in texts)
+    assert "What's our ARR?" in texts  # the first question is still on screen
+
+
+def test_confirm_button_adds_a_turn_with_the_suggested_metric_answered():
+    at = _say(_app(), "How many customers did we lose last month?")
+    assert any("Needs confirmation" in t for t in _texts(at))
+    next(b for b in at.button if b.label == "Yes, show cancelled_subscribers").click().run()
     assert not at.exception
-    texts = [m.value for m in at.main.markdown]
-    assert ":green[**Answered**]" in texts[0]
-    assert any("cancelled_subscribers" in t for t in texts)
+    assert len(at.session_state["history"]) == 2
+    assert at.session_state["history"][1]["res"].decision.kind == "answer"
+    assert not [b for b in at.button if b.label.startswith("Yes, show")]  # old confirm is no longer actionable
     assert any("SELECT" in c.value for c in at.code)
+
+
+def test_clear_chat_empties_the_history():
+    at = _say(_app(), "What's our ARR?")
+    next(b for b in at.button if b.label == "Clear chat").click().run()
+    assert at.session_state["history"] == []

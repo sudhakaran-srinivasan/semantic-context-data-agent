@@ -72,11 +72,19 @@ def confirmed_question(res) -> str:
     return f"{wording}: {res.question}"
 
 
-def run(question: str) -> None:
-    st.session_state["result"] = answer_question(question)
+def submit(shown: str, question: str) -> None:
+    """Run one turn and append it to the chat history (display only: the gate itself has no memory)."""
+    with st.spinner("Checking certified definitions..."):
+        res = answer_question(question)
+    st.session_state["history"].append({"shown": shown, "res": res})
 
 
-def show_result(res) -> None:
+def queue(shown: str, question: str | None = None) -> None:
+    """Button callback: remember what to run on the next script pass."""
+    st.session_state["pending"] = (shown, question or shown)
+
+
+def show_result(res, idx: int, latest: bool) -> None:
     label, color = BADGE.get(res.decision.kind, (res.decision.kind, "gray"))
     st.markdown(f":{color}[**{label}**]")
     st.write(res.reply)
@@ -93,12 +101,10 @@ def show_result(res) -> None:
             st.code(res.sql.strip(), language="sql")
         if not res.sql:
             st.caption("No SQL ran: the gate did not reach the database.")
-    if res.decision.kind == "confirm" and len(res.decision.metrics) == 1:
-        name = res.decision.metrics[0].name
-        if st.button(f"Yes, show {name}", type="primary"):
-            with st.spinner("Running the certified query..."):
-                run(confirmed_question(res))
-            st.rerun()
+    if latest and res.decision.kind == "confirm" and len(res.decision.metrics) == 1:
+        name = res.decision.metrics[0].name  # only the newest confirm is actionable
+        st.button(f"Yes, show {name}", type="primary", key=f"confirm_{idx}",
+                  on_click=queue, args=(f"Yes, show {name}", confirmed_question(res)))
 
 
 def main() -> None:
@@ -114,6 +120,8 @@ def main() -> None:
         st.error("OPENROUTER_API_KEY not found. Add it to the `.env` file in the repo root, then restart.")
         st.stop()
 
+    st.session_state.setdefault("history", [])
+
     with st.sidebar:
         st.subheader("Certified metrics")
         for m in deps["layer"].metrics:
@@ -122,16 +130,23 @@ def main() -> None:
         st.caption(f"Data complete through {through:%b %d, %Y}.")
         st.subheader("Try an example")
         for label, text in EXAMPLES:
-            if st.button(label, help=text, use_container_width=True):
-                st.session_state["question"] = text
+            st.button(label, help=text, use_container_width=True, on_click=queue, args=(text,))
+        st.button("Clear chat", use_container_width=True,
+                  on_click=lambda: st.session_state.update(history=[]))
 
-    question = st.text_input("Ask a question about the business", key="question",
-                             placeholder="e.g. What's our ARR?")
-    if st.button("Ask", type="primary") and question.strip():
-        with st.spinner("Checking certified definitions..."):
-            run(question.strip())
-    if "result" in st.session_state:  # kept in session state so a button click does not lose it
-        show_result(st.session_state["result"])
+    typed = st.chat_input("Ask a question about the business, e.g. What's our ARR?")
+    pending = st.session_state.pop("pending", None)
+    if typed and typed.strip():
+        pending = (typed.strip(), typed.strip())
+    if pending:
+        submit(*pending)
+
+    history = st.session_state["history"]
+    for i, turn in enumerate(history):
+        with st.chat_message("user"):
+            st.write(turn["shown"])
+        with st.chat_message("assistant"):
+            show_result(turn["res"], i, latest=(i == len(history) - 1))
 
 
 if __name__ == "__main__":  # `streamlit run app.py` executes the file with this name
