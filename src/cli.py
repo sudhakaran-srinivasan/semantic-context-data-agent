@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "evaluation"))
 
-from distractors import make_distractors  # noqa: E402
 from pipeline import ask  # noqa: E402
 from retrieval import BM25Index  # noqa: E402
 from semantic_context import connect_readonly, load_freshness, load_semantic_layer  # noqa: E402
@@ -64,7 +63,7 @@ def main() -> None:
         sys.exit(f"{args.db} not found. Build it first: python data/generate_data.py")
 
     layer = load_semantic_layer()
-    index = BM25Index([*layer.metrics, *make_distractors()])
+    index = BM25Index(layer.metrics)
     client = _openrouter_client()
 
     with connect_readonly(args.db) as con:
