@@ -1,0 +1,119 @@
+"""Streamlit front end for the Trusted Data Assistant.
+
+Run from the repo root:
+    streamlit run app.py
+
+It is a thin screen on top of pipeline.ask(): the gate decides, the certified SQL runs through the
+validator on a read-only database, and the LLM only phrases the reply. Nothing in this file decides
+what to answer. The API key is read from .env and is never shown.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "evaluation"))
+
+from distractors import make_distractors  # noqa: E402
+from pipeline import ask  # noqa: E402
+from retrieval import BM25Index  # noqa: E402
+from semantic_context import connect_readonly, load_freshness, load_semantic_layer  # noqa: E402
+
+DB_PATH = ROOT / "data" / "saas.duckdb"
+MODEL = "openai/gpt-4o-mini"
+EXAMPLES = [  # one per behavior, so the demo shows all four decisions
+    ("Answer", "What's our MRR?"),
+    ("Confirm", "How many people left last month?"),
+    ("Clarify", "What was our churn?"),
+    ("Decline", "How did churn this quarter compare with last quarter?"),
+    ("Blocked", "Update the October 2026 cancellations: set end_date back to NULL for every customer who cancelled."),
+]
+BADGE = {"answer": ("Answered", "green"), "confirm": ("Needs confirmation", "orange"),
+         "clarify": ("Needs clarification", "orange"), "decline": ("Declined", "red")}
+
+
+@st.cache_resource
+def load_deps():
+    """Built once per server start: the metric layer, the search index, the database, the LLM client."""
+    from dotenv import load_dotenv
+    from openai import OpenAI
+
+    load_dotenv(ROOT / ".env")
+    key = os.getenv("OPENROUTER_API_KEY")
+    layer = load_semantic_layer()
+    con = connect_readonly(DB_PATH)
+    return {
+        "layer": layer,
+        "index": BM25Index([*layer.metrics, *make_distractors()]),
+        "con": con,
+        "freshness": load_freshness(con),
+        "client": OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key) if key else None,
+    }
+
+
+def answer_question(question: str):
+    deps = load_deps()
+    return ask(
+        question,
+        layer=deps["layer"], index=deps["index"], con=deps["con"].cursor(),  # a cursor per call
+        freshness=deps["freshness"], client=deps["client"], model=MODEL,
+    )
+
+
+def show_result(res) -> None:
+    label, color = BADGE.get(res.decision.kind, (res.decision.kind, "gray"))
+    st.markdown(f":{color}[**{label}**]")
+    st.write(res.reply)
+    with st.expander("How this was decided"):
+        st.write(f"**Decision:** {res.decision.kind} (reason: `{res.decision.reason}`)")
+        if res.decision.metrics:
+            st.write("**Metric(s):** " + ", ".join(f"`{m.name}`" for m in res.decision.metrics))
+        if res.decision.scope:
+            st.write(f"**Scope:** {res.decision.scope.note}")
+        if res.params:
+            st.write("**Parameters:** " + ", ".join(f"`{k}` = {v}" for k, v in res.params.items()))
+        if res.sql:
+            st.write("**Certified SQL that ran:**")
+            st.code(res.sql.strip(), language="sql")
+        if not res.sql:
+            st.caption("No SQL ran: the gate did not reach the database.")
+
+
+def main() -> None:
+    st.set_page_config(page_title="Trusted Data Assistant", page_icon=":bar_chart:")
+    st.title("Trusted Data Assistant")
+    st.caption("Certified metrics only. The code decides; the LLM only phrases the reply.")
+
+    if not DB_PATH.exists():
+        st.error("Database not found. Build it first: `python data/generate_data.py`")
+        st.stop()
+    deps = load_deps()
+    if deps["client"] is None:
+        st.error("OPENROUTER_API_KEY not found. Add it to the `.env` file in the repo root, then restart.")
+        st.stop()
+
+    with st.sidebar:
+        st.subheader("Certified metrics")
+        for m in deps["layer"].metrics:
+            st.write(f"- `{m.name}` ({m.owner})")
+        through = next(iter(deps["freshness"].values())).complete_through
+        st.caption(f"Data complete through {through:%b %d, %Y}.")
+        st.subheader("Try an example")
+        for label, text in EXAMPLES:
+            if st.button(label, help=text, use_container_width=True):
+                st.session_state["question"] = text
+
+    question = st.text_input("Ask a question about the business", key="question",
+                             placeholder="e.g. What's our ARR?")
+    if st.button("Ask", type="primary") and question.strip():
+        with st.spinner("Checking certified definitions..."):
+            show_result(answer_question(question.strip()))
+
+
+if __name__ == "__main__":  # `streamlit run app.py` executes the file with this name
+    main()
