@@ -158,6 +158,7 @@ def load_freshness(con: duckdb.DuckDBPyConnection) -> dict[str, Freshness]:
 
 
 def _match_score(metric: Metric, text: str) -> int:
+    text = text.replace("_", " ")  # a metric id typed as written ("subscriber_churn_rate") is an exact match
     terms = (*metric.synonyms, metric.name.replace("_", " "))
     lengths = [
         len(term) for term in terms

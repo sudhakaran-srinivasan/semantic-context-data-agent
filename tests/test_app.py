@@ -77,6 +77,16 @@ def test_confirm_button_adds_a_turn_with_the_suggested_metric_answered():
     assert any("SELECT" in c.value for c in at.code)
 
 
+def test_clarify_offers_one_button_per_candidate_and_picking_answers():
+    at = _say(_app(), "What was our churn?")
+    labels = [b.label for b in at.button if b.label.startswith("Show ")]
+    assert labels == ["Show subscriber_churn_rate", "Show revenue_churn_rate"]
+    next(b for b in at.button if b.label == "Show subscriber_churn_rate").click().run()
+    assert not at.exception
+    last = at.session_state["history"][-1]["res"]
+    assert (last.decision.kind, [m.name for m in last.decision.metrics]) == ("answer", ["subscriber_churn_rate"])
+
+
 def test_clear_chat_empties_the_history():
     at = _say(_app(), "What's our ARR?")
     next(b for b in at.button if b.label == "Clear chat").click().run()

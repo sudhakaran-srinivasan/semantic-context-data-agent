@@ -64,12 +64,11 @@ def answer_question(question: str):
     )
 
 
-def confirmed_question(res) -> str:
-    """The question to re-ask when the user says 'yes, that metric': its own wording plus the original,
-    so the gate finds an exact match and still sees any month the user named."""
-    metric = res.decision.metrics[0]
-    wording = metric.synonyms[0] if metric.synonyms else metric.name.replace("_", " ")
-    return f"{wording}: {res.question}"
+def confirmed_question(res, metric) -> str:
+    """The question to re-ask when the user picks a metric: the metric's full name plus the original,
+    so the gate finds one exact match (a short synonym like "churn" is shared) and still sees any
+    month the user named."""
+    return f"{metric.name.replace('_', ' ')}: {res.question}"
 
 
 def submit(shown: str, question: str) -> None:
@@ -101,10 +100,12 @@ def show_result(res, idx: int, latest: bool) -> None:
             st.code(res.sql.strip(), language="sql")
         if not res.sql:
             st.caption("No SQL ran: the gate did not reach the database.")
-    if latest and res.decision.kind == "confirm" and len(res.decision.metrics) == 1:
-        name = res.decision.metrics[0].name  # only the newest confirm is actionable
-        st.button(f"Yes, show {name}", type="primary", key=f"confirm_{idx}",
-                  on_click=queue, args=(f"Yes, show {name}", confirmed_question(res)))
+    if latest and res.decision.kind in ("confirm", "clarify") and res.decision.metrics:
+        # The gate has no memory, so the screen turns the pick into a fresh, exact question.
+        for m in res.decision.metrics:  # only the newest turn is actionable
+            label = f"Yes, show {m.name}" if res.decision.kind == "confirm" else f"Show {m.name}"
+            st.button(label, key=f"pick_{idx}_{m.name}", on_click=queue,
+                      args=(label, confirmed_question(res, m)), type="primary")
 
 
 def main() -> None:

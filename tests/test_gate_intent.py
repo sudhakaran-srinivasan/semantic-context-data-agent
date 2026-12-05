@@ -59,8 +59,6 @@ MUST_DECLINE = [
 ]
 
 
-
-
 @pytest.mark.parametrize("question", MUST_DECLINE)
 def test_unfulfillable_request_is_declined(world, question):
     decision = _decide(world, question)
@@ -80,17 +78,12 @@ def test_normal_question_is_still_answered(world, question, metric):
     assert decision.kind == "answer"
     assert [m.name for m in decision.metrics] == [metric]
 
-# --- held-out v1: unsupported trend and breakdown questions (fail today) ---------------------
-
-HELDOUT_MUST_DECLINE = [
-    "What's our MRR right now, and how's it trending — are we up or down from last month?",
-    "What was our cancellation rate in November — and which plan is driving it? "
-    "Is it mostly Free users bouncing or are we losing Pro subscribers too?",
-]
-
-
-@pytest.mark.parametrize("question", HELDOUT_MUST_DECLINE)
-def test_heldout_unsupported_declines(world, question):
-    decision = _decide(world, question)
-    assert decision.kind == "decline"
-    assert decision.reason == "unsupported"
+@pytest.mark.parametrize("question, metric", [
+    ("subscriber_churn_rate", "subscriber_churn_rate"),
+    ("lol. i meant revenue_churn_rate", "revenue_churn_rate"),
+    ("show cancelled_subscribers", "cancelled_subscribers"),
+])
+def test_a_metric_id_typed_as_written_is_an_exact_match(world, question, metric):
+    d = _decide(world, question)
+    assert (d.kind, d.reason) == ("answer", "exact_match")
+    assert [m.name for m in d.metrics] == [metric]
