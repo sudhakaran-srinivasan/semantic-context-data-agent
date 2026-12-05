@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "evaluation"))
 
-from distractors import make_distractors  # noqa: E402
 from pipeline import ask  # noqa: E402
 from retrieval import BM25Index  # noqa: E402
 from semantic_context import connect_readonly, load_freshness, load_semantic_layer  # noqa: E402
@@ -49,7 +48,7 @@ def load_deps():
     con = connect_readonly(DB_PATH)
     return {
         "layer": layer,
-        "index": BM25Index([*layer.metrics, *make_distractors()]),
+        "index": BM25Index(layer.metrics),
         "con": con,
         "freshness": load_freshness(con),
         "client": OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key) if key else None,
