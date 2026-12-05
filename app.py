@@ -102,7 +102,10 @@ def show_result(res, idx: int, latest: bool) -> None:
             st.caption("No SQL ran: the gate did not reach the database.")
     if latest and res.decision.kind in ("confirm", "clarify") and res.decision.metrics:
         # The gate has no memory, so the screen turns the pick into a fresh, exact question.
-        for m in res.decision.metrics:  # only the newest turn is actionable
+        # A confirm names one metric in its reply, so it gets one button (the other BM25 suggestions are
+        # noise); a clarify is a real tie between exact matches, so it gets one button per candidate.
+        candidates = res.decision.metrics[:1] if res.decision.kind == "confirm" else res.decision.metrics
+        for m in candidates:  # only the newest turn is actionable
             label = f"Yes, show {m.name}" if res.decision.kind == "confirm" else f"Show {m.name}"
             st.button(label, key=f"pick_{idx}_{m.name}", on_click=queue,
                       args=(label, confirmed_question(res, m)), type="primary")
