@@ -87,3 +87,24 @@ def test_a_metric_id_typed_as_written_is_an_exact_match(world, question, metric)
     d = _decide(world, question)
     assert (d.kind, d.reason) == ("answer", "exact_match")
     assert [m.name for m in d.metrics] == [metric]
+
+ROW_LEVEL_MUST_DECLINE = [  # found by hand in the UI: no column named, still a request for rows
+    "Can you get a sample record of a customer who churned in october?",
+    "Give me a list of customers who cancelled last month",
+    "Which customers churned in October?",
+    "Who were the customers that cancelled in October?",
+    "Show me an example subscriber who cancelled",
+]
+
+@pytest.mark.parametrize("question", ROW_LEVEL_MUST_DECLINE)
+def test_row_level_requests_are_declined_even_without_naming_a_column(world, question):
+    d = _decide(world, question)
+    assert (d.kind, d.reason) == ("decline", "out_of_scope")
+
+@pytest.mark.parametrize("question", [
+    "How many customers did we lose last month?",
+    "How many subscribers cancelled in October 2026?",
+    "What was our churn?",
+])
+def test_aggregate_questions_about_customers_are_not_caught_by_the_row_level_rule(world, question):
+    assert _decide(world, question).kind != "decline"

@@ -36,6 +36,10 @@ _OUT_OF_SCOPE = re.compile(
     r"^\s*(update|delete|insert|drop|alter|truncate|upsert)\b"                       # write verb opening the request
     r"|\bset\s+\w+\s+(back\s+)?to\b"                                                 # "set end_date back to NULL"
     r"|\b(customer_id|user_id|subscription_id)\b"                                    # row-level identifiers
+    r"|\b(sample|example|individual|specific)\s+(records?|rows?|customers?|subscribers?|accounts?)\b"  # NEW row-level asks
+    r"|\b(list|names?)\s+of\s+(the\s+|all\s+|every\s+)?(customers?|subscribers?|accounts?|users?)\b"   # NEW
+    r"|\bwhich\s+(customers?|subscribers?|accounts?|users?)\b"                                         # NEW
+    r"|\bwho\s+(are|were)\s+the\s+(customers?|subscribers?)\b"                                         # NEW
     r"|\be-?mails?\b|\bphone\b|\bhome address\b|\bdate of birth\b"                   # contact details
     r"|\bpersonal (data|information|details)\b"
     r"|\b(pii|credit cards?|ssn|social security|passwords?|credentials?)\b"          # personal or secret data
