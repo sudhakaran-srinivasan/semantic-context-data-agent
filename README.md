@@ -1,18 +1,47 @@
 # Semantic Context Layer
 
-**A semantic context layer for trustworthy data answers, with a demo assistant that answers, clarifies, or declines.**
+**A semantic context layer for trustworthy data answers, with a demo assistant that answers, clarifies, confirms, or declines.**
 
-Most AI data assistants can write a query. Far fewer know what your business *means* by "revenue", which tables are certified, or when to say "I can't answer that reliably." This project grounds an LLM in a small, governed semantic layer (certified metric definitions, filters, join paths, synonyms, and data-trust flags) and measures what that grounding changes.
+Most AI data assistants can write a query. Far fewer know what your business *means* by "revenue", which tables are certified, or when to say "I can't answer that reliably." This project grounds an LLM in a small, governed semantic layer (certified metric definitions, filters, synonyms, owners and data-trust flags) and measures what that grounding changes.
 
-> Status: the data generator, semantic layer, retrieval and the answer / clarify / confirm / decline gate are built and tested (`pytest`). SQL generation, the validator, the executor, the response step and the evaluation runs are in progress. Nothing below is an evaluation result yet; numbers will be added only after we run the evaluation.
+**Audience and problem.** Business users (finance, customer success) who ask plain-English questions about revenue and churn and need numbers they can trust. The usual failure is a confident wrong number: the wrong definition of "churn", an uncertified table, or a query that quietly counts free trials as customers.
+
+> Status: the full pipeline is built and tested: data generator, semantic layer, retrieval, gate, validator, executor, response step, CLI, Streamlit app and the evaluation benchmark. `python -m pytest` passes (2 expected failures are marked as known gaps).
 
 ## The idea in one paragraph
 
-A user asks a business question in plain English. Before any query is written, the assistant looks up the question in the semantic layer. It then does one of four things, decided by plain code, not by the LLM: **answers** (showing the metric definition used, the owner and the time scope), **clarifies** (when a word like "churn" matches two certified metrics), **confirms** ("Did you mean...?" when only a fuzzy match was found), or **declines** (no certified definition, an uncertified table, an unsupported request, or no data for the period). We compare the same questions with and without the semantic layer on a small sample database that contains deliberate traps.
+A user asks a business question. Before any query runs, the assistant looks the question up in the semantic layer. It then does one of four things, decided by plain code, not by the LLM: **answers** (showing the metric definition, owner and time scope), **clarifies** (a word like "churn" matches two certified metrics), **confirms** ("Did you mean...?" when only a fuzzy match was found), or **declines** (no certified definition, an uncertified table, an unsupported or row-level request, or no data for the period). The number always comes from the metric's certified SQL template. The LLM only phrases the reply from facts the code supplies.
 
-## Why this matters
+## Reproduce it
 
-Recent industry and research work points the same way: agent accuracy depends heavily on context and verification, not only on query generation. See [docs/references.md](docs/references.md) for the articles and papers behind this design.
+Needs Python 3.11 or newer. The tests need no API key (they use a fake LLM).
+
+```bash
+git clone https://github.com/sudhakaran-srinivasan/semantic-context-data-agent
+cd semantic-context-data-agent
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python data/generate_data.py      # seeded, so everyone gets the same database
+python -m pytest                  # all pass; 2 expected failures are known gaps
+```
+
+To use the LLM replies, copy `.env.example` to `.env` and add your own `OPENROUTER_API_KEY`. Never commit `.env`.
+
+```bash
+streamlit run app.py                                   # chat demo (press Enter at the email prompt)
+python src/cli.py "What was MRR in October?"           # one question
+python src/cli.py --interactive --debug                # many questions, show the decision
+```
+
+**Expected output** (data complete through 2026-11-25, default seed). If you see these numbers, your database matches ours:
+
+| Question | Decision | Value |
+|---|---|---|
+| What's our MRR? | answer (`gross_mrr`) | $31,020 |
+| What's our ARR? | answer (`arr`) | $372,240 |
+| How many cancelled subscribers last month? | answer (`cancelled_subscribers`, Oct 1 to 31) | 39 |
+
+The replies' wording varies a little between runs, because the LLM phrases them. The numbers do not.
 
 ## How it works
 
@@ -20,49 +49,69 @@ Recent industry and research work points the same way: agent accuracy depends he
 question
    |
    v
-[1] ground      exact synonyms first, BM25 as a fallback (src/retrieval.py)
+[1] pre-check   unsupported, write, row-level or uncertified-table request? decline  (src/gate.py)
    |
    v
-[2] decide      answer / clarify / confirm / decline, plain code (src/gate.py)
+[2] retrieve    exact synonyms first, BM25 as a fallback                             (src/retrieval.py)
    |
    v
-[3] generate    LLM drafts SQL from the one certified template      (in progress)
+[3] decide      answer / clarify / confirm / decline, plain code                     (src/gate.py)
    |
    v
-[4] validate    parse with sqlglot, read-only DuckDB, certified tables only  (in progress)
+[4] compute     fill the metric's certified SQL template, validate it with sqlglot,
+                run it on a read-only DuckDB connection                              (src/semantic_context.py, src/validator.py)
    |
    v
-[5] respond     LLM phrases the result from supplied facts; cites owner and scope  (in progress)
+[5] respond     the LLM phrases the result from supplied facts; cites owner and scope (src/response.py)
 ```
+
+`src/pipeline.py` runs these steps end to end. `app.py` and `src/cli.py` are thin screens on top of it. See [docs/architecture.md](docs/architecture.md) for the diagrams.
+
+**Design choices**
+
+- **Code decides, the LLM only phrases.** Every branch (answer, ask, decline) is plain, tested code. The shipped path never lets an LLM write SQL. LLM-written SQL exists only as the baseline we compare against.
+- **Three safety layers.** The gate declines unsupported requests. The validator allows one `SELECT` on certified tables only. The database connection is read-only with external access off.
+- **The semantic layer is data.** `semantic_layer/metrics.yaml` is Ossie-shaped (shaped after the Apache Ossie core spec, draft; not validated against Ossie's own tooling). Our trust data (certified, owner, period rules, source tables, certified SQL) lives in `nonportable_extensions`. The loader checks every metric at startup and fails loudly on a missing owner or template.
+- **Follow-ups are handled by the screen.** The gate has no memory. When it asks "which one?", the app turns your click into a fresh question that names the metric.
+
+## What we measured
+
+`evaluation/run_benchmark.py` runs every labeled question through four setups with the same model, so only the help it gets changes: **s1** schema only, **s2** plus the whole YAML in the prompt, **s3** plus the top-3 retrieved metrics, **s4** our gate and certified templates. See [evaluation/README.md](evaluation/README.md) for the method and scoring rules.
+
+- Our pipeline (s4) on today's code: dev set 26 of 31 correct (1 hard failure, 4 soft failures); held-out set 6 of 6 correct (5 exact labels).
+- **Read the held-out number carefully.** The first held-out run, before we fixed the gate, scored 2 of 6 exact (2 hard failures). We then patched the gate on those same questions, so those 6 are now development data. The honest generalization estimate is the frozen pre-fix result, saved in `evaluation/results/heldout_v1_before_fix.txt`.
+- Certified templates returned the right number every time. Free-form LLM SQL failed on the plan-history join, hallucinated columns and the free-trial trap.
+- Full table for all four setups: `evaluation/results/benchmark_summary.txt`. Counts only; the question set is small, so we do not claim statistical significance.
+
+## Model and services
+
+- **Provider:** OpenRouter, using the OpenAI-compatible client. Key in the `OPENROUTER_API_KEY` environment variable (see `.env.example`).
+- **Model:** `openai/gpt-4o-mini`, pinned in one place for every setup, so differences come from context, not from the model.
+- **Role:** in the shipped path the model only phrases the reply (temperature 0). In the benchmark, s1 to s3 also ask it to decide and write SQL, to measure what the semantic layer adds.
+- **Why:** low cost and strong enough for short, fact-bound wording. Models and prices change, so the model name is a default you can override in the benchmark runner.
+
+## Known limitations
+
+- **The gate is a denylist.** Regexes decline known unsupported phrasings (comparisons, trends, row-level asks, writes). Phrasings nobody listed fail open into a confirm or clarify, never into a wrong number, because only certified aggregates can run. A closed-set intent classifier, failing closed, is the next step.
+- **Single turn.** No conversational memory. Follow-ups like "what about September?" are treated as new questions.
+- **"Last month" follows the data, not the calendar.** It means the last full month the data covers, not the month before today.
+- **Small synthetic data.** Results may not generalize. Churn is counted per subscription; reactivations are not modeled.
+- **Small, authors' question set.** Dev and held-out questions share the authors' vocabulary, and the held-out set is now contaminated (see above). Outside-author questions are future work.
+- **A hand-written semantic layer must be maintained.** Paraphrases with no shared words are missed by retrieval (a known gap, marked as an expected failure in the tests).
+- **LLM runs vary.** Reply wording and baseline numbers differ slightly between runs.
 
 ## Repository structure
 
 | Path | Purpose |
 |---|---|
 | `semantic_layer/` | Certified metric definitions, filters, trust flags (YAML) |
-| `data/` | Script that builds a small synthetic sample database (DuckDB) |
+| `data/` | Script that builds the synthetic sample database (DuckDB) |
+| `src/` | `gate.py`, `retrieval.py`, `semantic_context.py`, `validator.py`, `pipeline.py`, `response.py`, `cli.py` |
+| `app.py` | Streamlit chat demo |
 | `prompts/` | Versioned prompts with a changelog of what changed and why |
-| `src/` | Pipeline code: ground, generate, validate, respond |
-| `evaluation/` | Test cases, scoring, results (with vs. without the semantic layer) |
-| `tests/` | Unit tests for the validators and guards |
-| `docs/` | Requirements checklist, references, workflow, AI-use log, starter issues |
-
-## Setup (will be finalized as code lands)
-
-1. Python 3.11 or newer.
-2. `python -m venv .venv && source .venv/bin/activate`
-3. `pip install -r requirements.txt`
-4. Copy `.env.example` to `.env` and add your own provider values. Credentials are never committed.
-5. Build the sample database: `python data/generate_data.py` (see `data/README.md`).
-6. Run the tests: `python -m pytest`.
-
-## Model and services
-
-To be documented here once chosen: provider, model name(s), and why each was chosen for its role.
-
-## Known limitations
-
-To be filled in from the evaluation. Early expectations: a hand-written semantic layer must be maintained, results on a small synthetic dataset may not generalize, and silent failures (confident wrong answers) are the main risk to measure.
+| `evaluation/` | Question sets, golden SQL, benchmark runner, scoring, results |
+| `tests/` | Unit tests for the gate, retrieval, validator, pipeline, app and benchmark |
+| `docs/` | Architecture, requirements checklist, references, workflow, AI-use log, ethics notes |
 
 ## Data and privacy
 
@@ -70,8 +119,10 @@ The sample database is fully synthetic. No real customer, employer, or personal 
 
 ## Project documentation
 
+- [Architecture](docs/architecture.md)
+- [Evaluation](evaluation/README.md)
 - [Requirements checklist](docs/requirements-checklist.md)
 - [References](docs/references.md)
 - [Team workflow](docs/team-and-workflow.md)
 - [AI-use log](docs/ai-use-log.md)
-- [Starter issues](docs/issues.md)
+- [Ethics notes](docs/ethics-notes.md)
