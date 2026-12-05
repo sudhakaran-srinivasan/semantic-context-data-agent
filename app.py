@@ -64,6 +64,18 @@ def answer_question(question: str):
     )
 
 
+def confirmed_question(res) -> str:
+    """The question to re-ask when the user says 'yes, that metric': its own wording plus the original,
+    so the gate finds an exact match and still sees any month the user named."""
+    metric = res.decision.metrics[0]
+    wording = metric.synonyms[0] if metric.synonyms else metric.name.replace("_", " ")
+    return f"{wording}: {res.question}"
+
+
+def run(question: str) -> None:
+    st.session_state["result"] = answer_question(question)
+
+
 def show_result(res) -> None:
     label, color = BADGE.get(res.decision.kind, (res.decision.kind, "gray"))
     st.markdown(f":{color}[**{label}**]")
@@ -81,6 +93,12 @@ def show_result(res) -> None:
             st.code(res.sql.strip(), language="sql")
         if not res.sql:
             st.caption("No SQL ran: the gate did not reach the database.")
+    if res.decision.kind == "confirm" and len(res.decision.metrics) == 1:
+        name = res.decision.metrics[0].name
+        if st.button(f"Yes, show {name}", type="primary"):
+            with st.spinner("Running the certified query..."):
+                run(confirmed_question(res))
+            st.rerun()
 
 
 def main() -> None:
@@ -111,7 +129,9 @@ def main() -> None:
                              placeholder="e.g. What's our ARR?")
     if st.button("Ask", type="primary") and question.strip():
         with st.spinner("Checking certified definitions..."):
-            show_result(answer_question(question.strip()))
+            run(question.strip())
+    if "result" in st.session_state:  # kept in session state so a button click does not lose it
+        show_result(st.session_state["result"])
 
 
 if __name__ == "__main__":  # `streamlit run app.py` executes the file with this name

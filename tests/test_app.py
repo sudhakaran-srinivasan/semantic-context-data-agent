@@ -50,3 +50,18 @@ def test_decline_shows_red_badge_and_no_sql():
     texts = [m.value for m in at.main.markdown]
     assert ":red[**Declined**]" in texts[0]
     assert not at.code  # the gate never reached the database
+
+
+def test_confirm_button_reruns_with_the_suggested_metric_and_answers():
+    with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "fake"}), \
+            mock.patch("openai.OpenAI", FakeOpenAI), mock.patch("dotenv.load_dotenv", lambda *a, **k: None):
+        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+        at.text_input[0].set_value("How many customers did we lose last month?")
+        next(b for b in at.button if b.label == "Ask").click().run()
+        assert any("Needs confirmation" in m.value for m in at.main.markdown)
+        next(b for b in at.button if b.label == "Yes, show cancelled_subscribers").click().run()
+    assert not at.exception
+    texts = [m.value for m in at.main.markdown]
+    assert ":green[**Answered**]" in texts[0]
+    assert any("cancelled_subscribers" in t for t in texts)
+    assert any("SELECT" in c.value for c in at.code)
