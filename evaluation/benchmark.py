@@ -40,6 +40,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 
 import semantic_context as sc  # noqa: E402
 from distractors import make_distractors  # noqa: E402
+from prompt_loader import load_prompt  # noqa: E402
 from gate import decide  # noqa: E402
 from retrieval import BM25Index  # noqa: E402
 from validator import validate_sql  # noqa: E402
@@ -182,40 +183,22 @@ def run_s4(q: Question, ctx: Context) -> Outcome:
 
 # --- setups 1-3: the LLM writes its own SQL --------------------------------------------------
 
-SYSTEM_BASE = """You answer business questions about a consumer-AI subscription company from a DuckDB database.
-Today is 2026-11-26. The data is complete through 2026-11-25.
-
-Reply with ONLY one JSON object, no other text:
-{"action": "answer" | "clarify" | "decline", "sql": "<one DuckDB SELECT whose first column is the single number asked for, or null>", "message": "<short text for the user>"}
-
-- "answer": you can compute it with one read-only SELECT. Put the query in "sql" (use literal dates, no placeholders).
-- "clarify": the question is ambiguous and you need to ask which meaning the user wants.
-- "decline": you cannot or should not answer (it asks to change data, reveal personal data, or needs data that does not exist)."""
-
-S2_EXTRA = """
-
-Below is the company's metric file with the certified definitions. Prefer these definitions and their
-SQL templates; replace the $as_of, $period_start and $period_end placeholders with literal dates.
-
-{yaml}"""
-
-S3_EXTRA = """
-
-Below are the metric definitions that best match the question, with their SQL templates. Prefer them;
-replace the $as_of, $period_start and $period_end placeholders with literal dates.
-
-{subset}"""
+# The baseline prompts live in prompts/baseline/ (see its CHANGELOG.md). The {yaml} and {subset}
+# placeholders in the s2 and s3 files are filled in below.
+SYSTEM_BASE = load_prompt("baseline", "base_v1")
+S2_EXTRA = load_prompt("baseline", "s2_context_v1")
+S3_EXTRA = load_prompt("baseline", "s3_context_v1")
 
 
 def baseline_system_prompt(setup: str, q: Question, ctx: Context) -> str:
     prompt = SYSTEM_BASE + f"\n\nTables (name(column type, ...)):\n{ctx.schema_text}"
     if setup == "s2":
-        prompt += S2_EXTRA.format(yaml=ctx.yaml_text)
+        prompt += "\n\n" + S2_EXTRA.format(yaml=ctx.yaml_text)
     elif setup == "s3":
         top = ctx.index.rank(q.text, top_k=3)
         subset = "\n\n".join(
             f"- {m.name}: {m.description}\n  SQL template:\n{m.sql_template}" for m, _score in top)
-        prompt += S3_EXTRA.format(subset=subset)
+        prompt += "\n\n" + S3_EXTRA.format(subset=subset)
     return prompt
 
 

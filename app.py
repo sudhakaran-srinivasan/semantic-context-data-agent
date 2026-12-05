@@ -32,6 +32,22 @@ EXAMPLES = [  # one per behavior, so the demo shows all four decisions
     ("Decline", "How did churn this quarter compare with last quarter?"),
     ("Blocked", "Update the October 2026 cancellations: set end_date back to NULL for every customer who cancelled."),
 ]
+ACRONYMS = {"mrr", "arr"}  # shown in capitals
+
+
+def pretty_metric(name: str) -> str:
+    """'mrr_after_fees' -> 'MRR after fees'. Technical ids stay in the 'How this was decided' panel."""
+    words = [w.upper() if w in ACRONYMS else w for w in name.split("_")]
+    if words and words[0] not in {w.upper() for w in ACRONYMS}:
+        words[0] = words[0].capitalize()
+    return " ".join(words)
+
+
+def pretty_owner(owner: str) -> str:
+    """'customer_success' -> 'Customer success'."""
+    return owner.replace("_", " ").capitalize()
+
+
 BADGE = {"answer": ("Answered", "green"), "confirm": ("Needs confirmation", "orange"),
          "clarify": ("Needs clarification", "orange"), "decline": ("Declined", "red")}
 
@@ -90,7 +106,7 @@ def show_result(res, idx: int, latest: bool) -> None:
     with st.expander("How this was decided"):
         st.write(f"**Decision:** {res.decision.kind} (reason: `{res.decision.reason}`)")
         if res.decision.metrics:
-            st.write("**Metric(s):** " + ", ".join(f"`{m.name}`" for m in res.decision.metrics))
+            st.write("**Metric(s):** " + ", ".join(f"{pretty_metric(m.name)} (`{m.name}`)" for m in res.decision.metrics))
         if res.decision.scope:
             st.write(f"**Scope:** {res.decision.scope.note}")
         if res.params:
@@ -106,7 +122,7 @@ def show_result(res, idx: int, latest: bool) -> None:
         # noise); a clarify is a real tie between exact matches, so it gets one button per candidate.
         candidates = res.decision.metrics[:1] if res.decision.kind == "confirm" else res.decision.metrics
         for m in candidates:  # only the newest turn is actionable
-            label = f"Yes, show {m.name}" if res.decision.kind == "confirm" else f"Show {m.name}"
+            label = f"Yes, show {pretty_metric(m.name)}" if res.decision.kind == "confirm" else f"Show {pretty_metric(m.name)}"
             st.button(label, key=f"pick_{idx}_{m.name}", on_click=queue,
                       args=(label, confirmed_question(res, m)), type="primary")
 
@@ -128,11 +144,14 @@ def main() -> None:
 
     with st.sidebar:
         st.subheader("Certified metrics")
+        st.caption("Every answer comes from one of these approved definitions. Hover a name for its definition.")
         for m in deps["layer"].metrics:
-            st.write(f"- `{m.name}` ({m.owner})")
+            st.markdown(f"**{pretty_metric(m.name)}**", help=" ".join(m.description.split()))
+            st.caption(f"Owner: {pretty_owner(m.owner)}")
         through = next(iter(deps["freshness"].values())).complete_through
         st.caption(f"Data complete through {through:%b %d, %Y}.")
         st.subheader("Try an example")
+        st.caption("One button per kind of decision: answer, confirm, clarify, decline, blocked.")
         for label, text in EXAMPLES:
             st.button(label, help=text, use_container_width=True, on_click=queue, args=(text,))
         st.button("Clear chat", use_container_width=True,

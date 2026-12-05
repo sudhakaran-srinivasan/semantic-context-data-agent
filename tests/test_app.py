@@ -69,7 +69,7 @@ def test_second_question_is_added_to_the_history_not_replacing_the_first():
 def test_confirm_button_adds_a_turn_with_the_suggested_metric_answered():
     at = _say(_app(), "How many customers did we lose last month?")
     assert any("Needs confirmation" in t for t in _texts(at))
-    next(b for b in at.button if b.label == "Yes, show cancelled_subscribers").click().run()
+    next(b for b in at.button if b.label == "Yes, show Cancelled subscribers").click().run()
     assert not at.exception
     assert len(at.session_state["history"]) == 2
     assert at.session_state["history"][1]["res"].decision.kind == "answer"
@@ -80,8 +80,8 @@ def test_confirm_button_adds_a_turn_with_the_suggested_metric_answered():
 def test_clarify_offers_one_button_per_candidate_and_picking_answers():
     at = _say(_app(), "What was our churn?")
     labels = [b.label for b in at.button if b.label.startswith("Show ")]
-    assert labels == ["Show subscriber_churn_rate", "Show revenue_churn_rate"]
-    next(b for b in at.button if b.label == "Show subscriber_churn_rate").click().run()
+    assert labels == ["Show Subscriber churn rate", "Show Revenue churn rate"]
+    next(b for b in at.button if b.label == "Show Subscriber churn rate").click().run()
     assert not at.exception
     last = at.session_state["history"][-1]["res"]
     assert (last.decision.kind, [m.name for m in last.decision.metrics]) == ("answer", ["subscriber_churn_rate"])
@@ -91,3 +91,19 @@ def test_clear_chat_empties_the_history():
     at = _say(_app(), "What's our ARR?")
     next(b for b in at.button if b.label == "Clear chat").click().run()
     assert at.session_state["history"] == []
+
+
+def test_friendly_names_replace_database_ids_on_screen():
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from app import pretty_metric, pretty_owner
+
+    assert pretty_metric("gross_mrr") == "Gross MRR"
+    assert pretty_metric("mrr_after_fees") == "MRR after fees"
+    assert pretty_metric("subscriber_churn_rate") == "Subscriber churn rate"
+    assert pretty_metric("arr") == "ARR"
+    assert pretty_owner("customer_success") == "Customer success"
+    at = _app()
+    sidebar_text = " ".join(m.value for m in at.sidebar.markdown) + " ".join(c.value for c in at.sidebar.caption)
+    assert "Gross MRR" in sidebar_text and "Owner: Customer success" in sidebar_text
+    assert "gross_mrr" not in sidebar_text and "customer_success" not in sidebar_text

@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from gate import Decision
-from prompts import load_prompt
+from prompt_loader import load_prompt
 
 TEMPERATURE = 0  # reduce randomness so differences between prompts are not luck
 

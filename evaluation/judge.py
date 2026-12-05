@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 
-from prompts import load_prompt
+from prompt_loader import load_prompt
 
 TEMPERATURE = 0
 MAX_TOKENS = 800  # the judge returns a short JSON; a cap stops the API reserving a huge token budget
