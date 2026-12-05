@@ -100,6 +100,12 @@ question
 - **A hand-written semantic layer must be maintained.** Paraphrases with no shared words are missed by retrieval (a known gap, marked as an expected failure in the tests).
 - **LLM runs vary.** Reply wording and baseline numbers differ slightly between runs.
 
+## Data model
+
+![Warehouse ERD](docs/images/warehouse_erd.png)
+
+Green: dimensions. Blue: facts. Orange: plan history. Gray: control table (`data_freshness`). Red dashed: uncertified staging table, never used by a metric. Declared keys are marked `declared`; the rest are logical keys.
+
 ## Repository structure
 
 | Path | Purpose |
