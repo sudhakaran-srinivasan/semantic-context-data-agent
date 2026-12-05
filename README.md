@@ -117,7 +117,7 @@ Green: dimensions. Blue: facts. Orange: plan history. Gray: control table (`data
 | `prompts/` | Versioned prompts with a changelog of what changed and why |
 | `evaluation/` | Question sets, golden SQL, benchmark runner, scoring, results |
 | `tests/` | Unit tests for the gate, retrieval, validator, pipeline, app and benchmark |
-| `docs/` | Architecture, requirements checklist, references, workflow, AI-use log, ethics notes |
+| `docs/` | Architecture, references, workflow, AI-use log, ethics notes |
 
 ## Data and privacy
 
@@ -127,7 +127,6 @@ The sample database is fully synthetic. No real customer, employer, or personal 
 
 - [Architecture](docs/architecture.md)
 - [Evaluation](evaluation/README.md)
-- [Requirements checklist](docs/requirements-checklist.md)
 - [References](docs/references.md)
 - [Team workflow](docs/team-and-workflow.md)
 - [AI-use log](docs/ai-use-log.md)
