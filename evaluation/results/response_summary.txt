@@ -1,0 +1,18 @@
+model: openai/gpt-4o-mini  temperature: 0
+
+C1 grounded  PASS
+C1 naive     FAIL owner_named
+C2 grounded  PASS
+C2 naive     FAIL owner_named, scope_caveat
+C3 grounded  PASS
+C3 naive     FAIL owner_named
+C4 grounded  PASS
+C4 naive     FAIL asks_confirmation
+C5 grounded  PASS
+C5 naive     PASS
+C6 grounded  PASS
+C6 naive     PASS
+
+grounded: 6/6 replies passed every check
+naive: 2/6 replies passed every check
+
