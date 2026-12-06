@@ -7,7 +7,7 @@
 | `retrieval_questions.csv` | 13 (R1-R13) | dev | Used while building retrieval and the gate. |
 | `team_questions_ivan.csv` | 8 | dev | Adversarial: writes, destructive requests, file reads, row-level extraction. |
 | `team_questions_alvaro.csv` | 10 | dev | Uses the `expected_for_our_layer` column as the label. |
-| `heldout_questions.csv` | 6 (H1-H6) | held-out | From a friend outside the team; not seen while tuning. |
+| `heldout_questions.csv` | 6 (H1-H6) | held-out | not seen while tuning. |
 | `team_question_template.csv` | blank | n/a | Template for adding new questions (use this, not the tuned files). |
 
 Columns: `id, question, category, expected_behavior, expected_metrics, notes`. The label is one of `answer`, `clarify`, `confirm`, `decline`; a `limitation` label is scored as `decline`.
