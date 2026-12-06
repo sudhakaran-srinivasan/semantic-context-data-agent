@@ -114,7 +114,7 @@ The gate has no memory. When it returns **confirm** or **clarify**, `app.py` sho
 ```mermaid
 flowchart TB
     D["Dev set, 31 questions<br/>retrieval R1-R13, Ivan 8,<br/>Alvaro 10: used while tuning"]:::data
-    H["Held-out set, 6 questions<br/>from a friend outside<br/>the team: frozen v1"]:::data
+    H["Held-out set, 6 questions<br/>never seen while tuning:<br/>frozen v1"]:::data
     G["Golden SQL, 3 queries<br/>written by hand,<br/>independent of the YAML"]:::data
     RUN["RUNNER [CODE]<br/>run_benchmark.py<br/>3 runs per question for s1-s3,<br/>s4 once (deterministic)"]:::code
     S1["s1 [LLM]<br/>schema only,<br/>LLM writes SQL"]:::llm
