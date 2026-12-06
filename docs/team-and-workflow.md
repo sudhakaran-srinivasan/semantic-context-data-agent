@@ -1,14 +1,4 @@
-# Team and workflow
 
-## Who did what
-
-| Area | Owner | Where |
-|---|---|---|
-| Semantic layer, retrieval, gate, validator, pipeline, Streamlit app, benchmark, prompts | Sudha | `semantic_layer/`, `src/`, `app.py`, `evaluation/benchmark.py`, `prompts/` |
-| Safety and ethics: adversarial cases I1-I8, ethics notes | Ivan | `evaluation/team_questions_ivan.csv`, `docs/ethics-notes.md` |
-| Question set and evaluation questions (10 questions) | Alvaro | `evaluation/team_questions_alvaro.csv` |
-| Held-out questions (6) | A friend outside the team | `evaluation/heldout_questions.csv` |
-| Documentation, prompt and testing appendix, demo recording | All | `docs/` |
 
 ## Working agreements
 
