@@ -15,11 +15,6 @@ import os
 import sys
 from pathlib import Path
 
-from pipeline import ask
-from semantic_context import connect_readonly
-
-import duckdb
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "data"))
@@ -28,8 +23,10 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 import semantic_context as sc  # noqa: E402
 from distractors import make_distractors  # noqa: E402
 from gate import decide  # noqa: E402
+from pipeline import ask  # noqa: E402
 from response import PROMPTS, build_facts, format_value, save_results, write_response  # noqa: E402
 from retrieval import BM25Index  # noqa: E402
+from semantic_context import connect_readonly  # noqa: E402
 
 DEFAULT_MODEL = "openai/gpt-4o-mini"  # pinned so results are reproducible
 DEFAULT_DB = ROOT / "data" / "saas.duckdb"
