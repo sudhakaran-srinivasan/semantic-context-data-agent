@@ -17,7 +17,6 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "evaluation"))
 
 from pipeline import ask  # noqa: E402
 from retrieval import BM25Index  # noqa: E402

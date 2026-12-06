@@ -12,10 +12,11 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from validator import validate_sql
 
 import duckdb
 import yaml
+
+from validator import validate_sql
 
 VENDOR = "semantic-context-data-agent"
 PERIOD_TYPES = {"point_in_time", "period"}

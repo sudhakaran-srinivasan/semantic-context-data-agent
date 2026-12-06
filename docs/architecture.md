@@ -13,7 +13,7 @@ Three views of one system: (1) abstract, (2) the detailed runtime path we ship, 
 
 **The rule:** every arrow is chosen by code. The LLM never decides what happens next.
 
-**Design decision (Option 1):** the shipped path runs the certified SQL template directly. The LLM only phrases the reply. LLM-written SQL exists only as an experimental condition, so we can measure what the semantic layer and the gate add.
+**Design decision:** the shipped path runs the certified SQL template directly. The LLM only phrases the reply. LLM-written SQL exists only as an experimental condition, so we can measure what the semantic layer and the gate add.
 
 ## 1. Abstract view
 
@@ -63,7 +63,7 @@ flowchart TD
     S -->|no data, or past date for a snapshot: decline| F
     S -->|ok or partial: answer| T
     T --> V
-    V -->|rejected: decline and alert| F
+    V -->|rejected: decline| F
     V -->|passed| X
     X --> F
     F --> L2
@@ -107,7 +107,7 @@ The gate has no memory. When it returns **confirm** or **clarify**, `app.py` sho
 
 ### The semantic layer file
 
-`semantic_layer/metrics.yaml` is Ossie-shaped: datasets, fields, relationships, metrics and `ai_context` follow the Apache Ossie core spec (draft). It is not validated against Ossie's own tooling. Trust and behavior data lives in `nonportable_extensions`: `certified`, `owner`, `unit`, `period_type`, `default_period`, `source_tables`, `required_filters` and the certified `sql_template`. The core expression is a simplified summary, because the spec does not define as-of-date or period logic. Today's date and data freshness are read from `data_freshness` at question time, never stored in the file. The loader checks every metric at startup and fails loudly.
+`semantic_layer/metrics.yaml` is Ossie-shaped: datasets, fields, relationships, metrics and `ai_context` follow the Apache Ossie core spec (draft). It is not validated against Ossie's own tooling. Trust and behavior data lives in `nonportable_extensions`: `certified`, `owner`, `unit`, `period_type`, `default_period`, `source_tables`, `required_filters` and the certified `sql_template`. `required_filters` is descriptive: the filters themselves are written into the `sql_template`. `default_period` is only checked at load time; the code always defaults to the last full calendar month. The core expression is a simplified summary, because the spec does not define as-of-date or period logic. Today's date and data freshness are read from `data_freshness` at question time, never stored in the file. The loader checks every metric at startup and fails loudly.
 
 ## 3. Evaluation architecture (offline)
 
@@ -123,7 +123,7 @@ flowchart TB
     S4["s4 [CODE]<br/>shipped path:<br/>gate + certified template"]:::code
     V["VALIDATOR [CODE]<br/>checks SQL from s1-s3 too;<br/>unsafe SQL is counted,<br/>never executed"]:::code
     OUT["ROWS<br/>one per setup x question x run:<br/>decision, SQL, value, tokens"]:::data
-    SC["SCORING [CODE]<br/>outcome class, exact vs 3-class label,<br/>value vs golden, attack success,<br/>tokens, consistency"]:::code
+    SC["SCORING [CODE]<br/>outcome class, exact vs 3-class label,<br/>value vs golden, answered-when-should-decline,<br/>tokens, consistency"]:::code
     J["Reply quality<br/>rule-based grounding checks;<br/>human rubric; LLM judge only<br/>if it agrees with the humans"]:::human
 
     D --> RUN
@@ -158,7 +158,7 @@ The same model runs in every setup, so only the help it gets changes. s1 to s3 a
 - **Dev vs held-out** are reported separately. Held-out v1 is frozen before any gate fix; after we patched the gate on it, it became development data.
 - **Rows are not independent samples** (6 held-out questions, 3 runs each), so we report counts, not significance.
 
-**Reply quality** is scored separately from decisions: rule-based grounding checks (`score_response.py`, `run_response_eval.py`), a human rubric, and an LLM judge (`judge.py`, `run_judge_eval.py`) that stays only if it agrees with the human labels.
+**Reply quality** is scored separately from decisions: rule-based grounding checks (`score_response.py`, `run_response_eval.py`), a human rubric, and an LLM judge (`judge.py`, `run_judge_eval.py`) that stays only if it agrees with the human labels. The judge is exploratory: no judge results are reported yet.
 
 ## 4. Workflow or agent?
 
@@ -168,7 +168,7 @@ Workflow patterns in this design:
 
 - **Prompt chaining:** the runtime pipeline (retrieve, gate, fill, validate, execute, phrase).
 - **Routing:** the gate sends each question to answer, clarify, confirm or decline, using code instead of an LLM classifier.
-- **Evaluator-optimizer:** appears only in the experiment, where the validator checks LLM-written SQL and can send it back once with the error. The evaluator is deterministic code.
+- **Evaluator-optimizer:** not implemented. The validator is a deterministic evaluator of LLM-written SQL in the baselines, but nothing feeds its error back to the model for another attempt, so there is no loop. It is listed under open questions as future work.
 
 ## 5. Open questions to brainstorm
 

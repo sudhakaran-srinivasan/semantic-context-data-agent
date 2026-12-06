@@ -4,9 +4,8 @@ Found by the held-out set (A6): "...how much cash we burn to buy a dollar of ann
 revenue" matched ARR's synonym and returned the ARR number. The question is a ratio that no
 certified metric defines, so the right decisions are confirm or decline, never answer.
 
-Test-first: the "must not answer" cases are marked xfail(strict=True) until the fix lands.
-When the fix works they will XPASS, strict mode turns that into a failure, and that is the
-reminder to delete the marker.
+These were written test-first (xfail until the fix landed); the markers are gone now that
+the fix works, so they run as ordinary regression tests.
 """
 import sys
 from datetime import date, datetime

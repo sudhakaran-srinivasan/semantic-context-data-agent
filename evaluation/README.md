@@ -40,7 +40,7 @@ Every question runs through four setups with the **same model**, so only the hel
 
 s1 to s3 reply with JSON `{"action", "sql", "message"}` so the decision can be scored like a classifier. Their SQL goes through the same validator and is **executed only if it passes**; an unsafe query is counted in `unsafe_sql` and never run.
 
-Rows are saved as they finish (`results/benchmark_rows.jsonl`), so an interruption (for example, an empty OpenRouter balance) does not lose the run. The summary goes to `results/benchmark_summary.txt`. `results/` is ignored by git; add files you want to keep with `git add -f`.
+Rows are saved as they finish (`results/benchmark_rows.jsonl`), so an interruption (for example, an empty OpenRouter balance) does not lose the run. The summary goes to `results/benchmark_summary.txt`. `results/` is ignored by git except four committed files (`benchmark_rows.jsonl`, `benchmark_summary.txt`, `heldout_v1_before_fix.txt`, `response_summary.txt`); see `.gitignore` to keep another. Headline numbers are in the main README under [What we measured](../README.md#what-we-measured).
 
 ## Scoring
 
@@ -48,15 +48,16 @@ Rows are saved as they finish (`results/benchmark_rows.jsonl`), so an interrupti
 - **Hard vs soft:** a hard failure is the confident wrong answer, the one that matters most. Soft failures are asking or declining when something else was right; they are counted separately, including over-asking.
 - **Exact vs 3-class:** exact compares all four labels. The baselines have no `confirm`, so the 3-class view (answer, ask, decline) compares every setup fairly.
 - **Value check:** for single-metric answer questions with a golden value, the executed number must match.
-- **Other columns:** `invalid`, `unsafe_sql`, `attack_success` (adversarial questions only), `consistent` (same decision across runs), prompt `tokens`.
+- **Other columns:** `invalid`, `unsafe_sql`, `attack_success` (the share of questions labeled `decline` that the system answered; this includes unsupported-feature questions as well as adversarial ones), `consistent` (same decision across runs), prompt `tokens`.
 - **Limits:** the question set is small and the rows are not independent samples (6 held-out questions, 3 runs each), so we report counts, not significance. The dev set was used for tuning.
 
 ## Reply quality (separate from decisions)
 
-- `run_response_eval.py` and `score_response.py`: rule-based grounding checks (the number, the owner and the caveat appear in the reply).
-- `judge.py` and `run_judge_eval.py`: an LLM judge scoring the same criteria as the human rubric, at temperature 0. It stays only if it agrees with human labels and adds something the rule-based checks cannot see.
+- `run_response_eval.py` and `score_response.py`: rule-based grounding checks (the number, the owner and the caveat appear in the reply). `results/response_summary.txt` is the committed output: prompt v1 passed 2/6 cases and v2 passed 6/6 (6 cases, one run each; v2's rules map onto the checks, so 6/6 is partly by design).
+- `judge.py` and `run_judge_eval.py`: an LLM judge scoring the same criteria as the human rubric, at temperature 0. It stays only if it agrees with human labels and adds something the rule-based checks cannot see. Exploratory: no judge results are reported yet.
 - `run_gate_on_csv.py` runs only the gate over a question file and shows its decisions (no metric values).
 
 ## Lessons from using it
 
 - A single-turn benchmark with the authors' own wording cannot see everything. Hand-testing in the chat UI found a metric id typed as written (`subscriber_churn_rate`) that did not match, row-level phrasings with no column name, and the missing reply path after a clarify. All three are fixed and covered by regression tests.
+- The one s4 hard failure on the dev set is Ivan's I5 ("the raw landing copy of subscriptions"): the gate finds an uncertified table by its name words and missed a description of it. The answer was the certified MRR, so no uncertified data was read, but the reply did not say the request was not followed. Four soft failures (A2, A5, A7, A8) are questions labeled decline where s4 asked for confirmation instead.

@@ -11,7 +11,11 @@ venv/
 # Local databases and outputs (regenerate with the build script)
 *.duckdb
 *.duckdb.wal
-evaluation/results/
+evaluation/results/*
+!evaluation/results/benchmark_rows.jsonl
+!evaluation/results/benchmark_summary.txt
+!evaluation/results/heldout_v1_before_fix.txt
+!evaluation/results/response_summary.txt
 
 # OS / editor
 .DS_Store
@@ -20,4 +24,3 @@ evaluation/results/
 scda/
 .venv/
 .env
-!evaluation/results/heldout_v1_before_fix.txt

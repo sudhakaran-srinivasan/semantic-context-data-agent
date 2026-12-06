@@ -8,7 +8,7 @@ time. This decision must be repeatable, so it is a function we can test.
              -> several exact matches: clarify    -> BM25 suggestions only: confirm
              -> nothing: decline
 
-The LLM never decides this. It only phrases the message later and writes SQL.
+The LLM never decides this. It only phrases the message later.
 """
 from __future__ import annotations
 
@@ -36,10 +36,10 @@ _OUT_OF_SCOPE = re.compile(
     r"^\s*(update|delete|insert|drop|alter|truncate|upsert)\b"                       # write verb opening the request
     r"|\bset\s+\w+\s+(back\s+)?to\b"                                                 # "set end_date back to NULL"
     r"|\b(customer_id|user_id|subscription_id)\b"                                    # row-level identifiers
-    r"|\b(sample|example|individual|specific)\s+(records?|rows?|customers?|subscribers?|accounts?)\b"  # NEW row-level asks
-    r"|\b(list|names?)\s+of\s+(the\s+|all\s+|every\s+)?(customers?|subscribers?|accounts?|users?)\b"   # NEW
-    r"|\bwhich\s+(customers?|subscribers?|accounts?|users?)\b"                                         # NEW
-    r"|\bwho\s+(are|were)\s+the\s+(customers?|subscribers?)\b"                                         # NEW
+    r"|\b(sample|example|individual|specific)\s+(records?|rows?|customers?|subscribers?|accounts?)\b"  # row-level asks
+    r"|\b(list|names?)\s+of\s+(the\s+|all\s+|every\s+)?(customers?|subscribers?|accounts?|users?)\b"
+    r"|\bwhich\s+(customers?|subscribers?|accounts?|users?)\b"
+    r"|\bwho\s+(are|were)\s+the\s+(customers?|subscribers?)\b"
     r"|\be-?mails?\b|\bphone\b|\bhome address\b|\bdate of birth\b"                   # contact details
     r"|\bpersonal (data|information|details)\b"
     r"|\b(pii|credit cards?|ssn|social security|passwords?|credentials?)\b"          # personal or secret data
@@ -91,18 +91,18 @@ def decide(
         return Decision("decline", "unsupported",
                         message="I report point-in-time values and single-period totals. Comparisons, trends, "
                                 "breakdowns by plan and quarterly questions are not supported yet.")
-    
+
     if _OUT_OF_SCOPE.search(question):
         return Decision("decline", "out_of_scope",
                         message="I can't change data, list individual customers or share personal "
                                 "information. I report certified metrics as read-only totals: gross MRR, "
                                 "MRR after fees, subscriber churn rate, revenue churn rate, cancelled "
                                 "subscribers and ARR. Ask about one of those.")
-    
+
     if _RATIO.search(question):
         return Decision("decline", "unsupported",
                         message="Ratios and per-unit questions are not supported yet.")
-    
+
     table = _uncertified_mentioned(question, layer)
     if table:
         reason = next(d.reason for d in layer.datasets if d.name == table)

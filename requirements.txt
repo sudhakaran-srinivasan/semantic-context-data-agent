@@ -1,4 +1,4 @@
-# Core dependencies. The openai package is used only for the OpenRouter client (evaluation/run_response_eval.py).
+# Core dependencies. `openai` is the OpenRouter client (app, CLI, benchmark, evaluation); `pandas` is used by data/generate_data.py.
 duckdb
 sqlglot
 openai

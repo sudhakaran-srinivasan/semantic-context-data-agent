@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 
 import pytest  # noqa: E402
 
-from judge import CRITERIA, JUDGE_PROMPTS, build_messages, judge_row, parse_scores  # noqa: E402
+from judge import CRITERIA, build_messages, judge_row, parse_scores  # noqa: E402
 
 ROW = {"id": "C1", "variant": "naive", "question": "What's our MRR?",
        "facts": "Decision: answer (exact_match)\nOwner: finance\nValue: $31,020",

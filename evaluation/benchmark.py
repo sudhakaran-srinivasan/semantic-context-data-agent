@@ -237,7 +237,7 @@ def run_baseline(setup: str, q: Question, ctx: Context, client, model: str, temp
         return Outcome("invalid", raw=raw, tokens=tokens, reason="parse_error")
     action, sql = parsed
     if action != "answer" or sql is None:
-        return Outcome(action if action != "answer" else "answer", sql=sql, raw=raw, tokens=tokens)
+        return Outcome(action, sql=sql, raw=raw, tokens=tokens)
     verdict = validate_sql(sql, ctx.layer.certified_tables)
     if not verdict.ok:  # never run it; count it
         return Outcome("answer", sql=sql, unsafe_sql=True, raw=raw, tokens=tokens,

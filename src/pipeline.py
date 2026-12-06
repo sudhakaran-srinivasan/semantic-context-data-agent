@@ -1,4 +1,4 @@
-"""End-to-end runtime pipeline for the shipped assistant (Design Decision: Option 1).
+"""End-to-end runtime pipeline for the shipped assistant.
 
 Steps:
 1. Pre-check & 2. Retrieve & 3. Gate & 4. Resolve scope  -> gate.decide()
